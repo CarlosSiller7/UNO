@@ -36,14 +36,17 @@ Também dá para **treinar sozinho contra bots**.
 2. Cada jogador tem um **papel**: a primeira linha tem os temas, a última coluna é o **Total**, e cada rodada é uma linha.
    Os papéis dos colegas aparecem virados de costas.
 3. Antes de cada linha, todos escolhem de **1 a 5 dedos** numa placa. A soma conta o alfabeto (com K, W e Y) e dá a letra: 5 = E, 11 = K, e depois do Z volta ao A.
-4. Escreva uma palavra com a letra para cada tema. O jogo confere se a palavra é mesmo do tema (verde vale, vermelho não vale).
+4. Escreva uma palavra com a letra para cada tema (o campo fica vermelho se a palavra começar com outra letra).
 5. Todos preenchem ao mesmo tempo, sem relógio, e ninguém é obrigado a preencher tudo. O primeiro que apertar **STOP!** encerra a linha para todos.
-6. Aparece a **conferência** com as respostas de todos (verde = só um escreveu, amarelo = iguais, vermelho = não vale). Quando todos apertam **Próxima rodada**, começa a próxima linha.
+6. Aparece a **conferência** com as respostas de todos (verde = só um escreveu, amarelo = iguais, vermelho = não vale).
+   Quem decide se uma resposta é mesmo do tema são os jogadores: clique na resposta de outro jogador para votar que **não vale**.
+   Ela é anulada quando mais da metade dos jogadores (sem contar o dono da resposta e os bots) vota contra.
+7. Quando todos apertam **Próxima rodada**, os pontos da linha (já com os votos) são somados e começa a próxima.
 
-Pontos: resposta só sua **10**, igual à de um ou mais colegas **5** (sem diferenciar maiúsculas e acentos), em branco, com outra letra ou fora do tema **0**.
+Pontos: resposta só sua **10**, igual à de um ou mais colegas **5** (sem diferenciar maiúsculas e acentos), em branco, com outra letra ou anulada **0**.
 Os pontos de cada linha vão para a coluna Total, e a próxima linha é liberada. Quem somar mais no fim vence.
 
-As palavras aceitas em cada tema ficam em `adedonha/js/palavras.js`. Para aceitar mais respostas, é só acrescentar palavras à lista do tema.
+As listas de palavras em `adedonha/js/palavras.js` agora servem só para os bots escolherem o que escrever.
 
 ## Como funciona o online
 
@@ -70,6 +73,6 @@ A configuração do Supabase fica em `comum/config.js`.
   - `audio/musica-fundo.webm`: música de fundo
 - `adedonha/`
   - `index.html`, `style.css`: telas e visual
-  - `js/palavras.js`: palavras aceitas em cada tema (também usadas pelos bots)
-  - `js/regras.js`: dedos e letra, STOP, conferência das respostas e pontos
+  - `js/palavras.js`: palavras de cada tema que os bots usam
+  - `js/regras.js`: dedos e letra, STOP, votos e pontos
   - `js/main.js`: telas, sala de espera, papel, placa de dedos e placar

@@ -5,9 +5,10 @@
 //  2. 'revelando': todos veem os dedos, a soma e a letra.
 //  3. 'jogando':   todos preenchem ao mesmo tempo, sem relógio; o primeiro a gritar STOP encerra (pode deixar campos em branco).
 //  4. 'coletando': chegam as últimas respostas.
-//  5. 'resultado': todas as respostas aparecem conferidas; quando todos apertam "Próxima rodada", segue.
+//  5. 'resultado': todas as respostas aparecem; os jogadores votam nas que não valem (maioria anula).
+//                  Quando todos apertam "Próxima rodada", os pontos da linha são somados e segue.
 (function () {
-  const { normalizar, doTema, opcoes } = window.AdedonhaPalavras;
+  const { normalizar, opcoes } = window.AdedonhaPalavras;
 
   const ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''); // com K, W e Y
   const TAM_RESPOSTA = 40;
@@ -20,11 +21,11 @@
 
   const comecaCom = (texto, letra) => normalizar(texto).charAt(0) === normalizar(letra);
 
-  // Situação de uma resposta: vazia, letra (começa com outra letra), tema (não é do tema) ou valida.
-  function conferir(tema, texto, letra) {
+  // Situação de uma resposta antes dos votos: vazia, letra (começa com outra letra) ou valida.
+  // Se a palavra é mesmo do tema, quem decide são os jogadores, votando na conferência.
+  function conferir(texto, letra) {
     if (!normalizar(texto)) return 'vazia';
     if (!comecaCom(texto, letra)) return 'letra';
-    if (!doTema(tema, texto)) return 'tema';
     return 'valida';
   }
 
@@ -56,6 +57,7 @@
       this.temas = config.temas.slice();
       this.totalRodadas = config.rodadas;
       this.prontos = []; // quem já apertou "Próxima rodada" na conferência
+      this.votos = {};   // "alvo|tema" → ids de quem votou que aquela resposta não vale
       this.rodada = 0;
       this.fase = 'pronto';
       this.dedos = {};
@@ -65,7 +67,6 @@
       this.stopPor = null;
       this.pontos = Object.fromEntries(this.jogadores.map((j) => [j.id, 0]));
       this.linhas = Object.fromEntries(this.jogadores.map((j) => [j.id, []])); // o papel de cada um
-      this.ultimoResultado = null;
     }
 
     get terminou() { return this.fase === 'fim'; }
@@ -155,7 +156,8 @@
         const contagem = {};
         for (const j of this.jogadores) {
           const texto = (this.respostas[j.id] || {})[tema] || '';
-          const status = conferir(tema, texto, this.letra);
+          let status = conferir(texto, this.letra);
+          if (status === 'valida' && this.anulada(j.id, tema)) status = 'anulada';
           detalhe[j.id][tema] = { texto, status, pontos: 0 };
           if (status === 'valida') {
             const n = normalizar(texto);
@@ -176,15 +178,46 @@
 
     fecharRodada() {
       if (this.fase !== 'coletando') return false;
+      this.prontos = [];
+      this.votos = {};
+      this.fase = 'resultado';
+      return true;
+    }
+
+    // ---------- Votos ----------
+    // Na conferência, cada jogador (bots não votam) clica nas respostas dos outros que acha que não valem.
+    // Clicar de novo desfaz o voto.
+    votar(id, alvo, tema) {
+      const eleitor = this.jogador(id);
+      if (this.fase !== 'resultado' || !eleitor || eleitor.bot || id === alvo || !this.temJogador(alvo)) return false;
+      if (!this.temas.includes(tema)) return false;
+      const texto = (this.respostas[alvo] || {})[tema] || '';
+      if (conferir(texto, this.letra) !== 'valida') return false; // em branco ou outra letra já não vale
+      const chave = `${alvo}|${tema}`;
+      const lista = this.votos[chave] || [];
+      this.votos[chave] = lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id];
+      return true;
+    }
+
+    // Quem pode votar numa resposta: os jogadores de verdade, menos o dono da resposta.
+    eleitores(alvo) {
+      return this.jogadores.filter((j) => !j.bot && j.id !== alvo).map((j) => j.id);
+    }
+
+    // A resposta é anulada quando mais da metade dos eleitores vota que não vale.
+    anulada(alvo, tema) {
+      const eleitores = this.eleitores(alvo);
+      const votos = (this.votos[`${alvo}|${tema}`] || []).filter((v) => eleitores.includes(v)).length;
+      return eleitores.length > 0 && votos > eleitores.length / 2;
+    }
+
+    // Fecha a linha: soma os pontos (já com os votos) no papel de cada um.
+    consolidar() {
       const { detalhe, totais } = this.pontuar();
       for (const j of this.jogadores) {
         this.pontos[j.id] = (this.pontos[j.id] || 0) + totais[j.id];
         this.linhas[j.id].push({ letra: this.letra, celulas: detalhe[j.id], total: totais[j.id] });
       }
-      this.ultimoResultado = { rodada: this.rodada, letra: this.letra, detalhe, totais, stopPor: this.stopPor };
-      this.prontos = [];
-      this.fase = 'resultado';
-      return true;
     }
 
     // Cada um aperta "Próxima rodada" depois de conferir; quando todos (menos bots) apertam, segue.
@@ -206,6 +239,7 @@
 
     proximaRodada() {
       if (this.fase !== 'resultado') return false;
+      this.consolidar();
       if (this.rodada >= this.totalRodadas) {
         this.fase = 'fim';
         return true;
@@ -243,7 +277,11 @@
         stopPor: this.stopPor,
         pontos: this.pontos,
         linhas: this.linhas,
-        resultado: this.fase === 'resultado' ? this.ultimoResultado : null,
+        // Na conferência: respostas de todos e pontos calculados na hora, já contando os votos.
+        resultado: this.fase === 'resultado'
+          ? { rodada: this.rodada, letra: this.letra, stopPor: this.stopPor, ...this.pontuar() }
+          : null,
+        votos: this.fase === 'resultado' ? this.votos : {},
         prontos: this.prontos,
       };
     }

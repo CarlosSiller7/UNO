@@ -262,6 +262,9 @@
       case 'pronto':
         if (jogo.marcarPronto(id)) transmitir();
         break;
+      case 'votar':
+        if (jogo.votar(id, a.alvo, a.tema)) transmitir();
+        break;
       default:
     }
   }
@@ -616,7 +619,7 @@
           const cel = document.createElement('div');
           cel.className = `celula ${d.status}`;
           cel.textContent = d.texto;
-          cel.title = { tema: 'Não é do tema', letra: 'Começa com outra letra', repetida: 'Igual à de um colega', unica: 'Só você escreveu', vazia: 'Em branco' }[d.status];
+          cel.title = { anulada: 'Os jogadores votaram que não vale', letra: 'Começa com outra letra', repetida: 'Igual à de um colega', unica: 'Só você escreveu', vazia: 'Em branco' }[d.status];
           if (d.status !== 'vazia') {
             const pts = document.createElement('span');
             pts.className = 'pts';
@@ -675,12 +678,11 @@
     tabela.appendChild(tfoot);
   }
 
-  // Verde quando a palavra vale; vermelho quando é de outra letra ou não é do tema.
+  // Vermelho só quando a palavra começa com outra letra. Se é do tema, quem decide são os jogadores no voto.
   function marcarCampo(inp, letra) {
-    const status = letra ? conferir(inp.dataset.tema, inp.value, letra) : 'vazia';
-    inp.classList.toggle('ok', status === 'valida');
-    inp.classList.toggle('invalida', status === 'letra' || status === 'tema');
-    inp.title = { letra: `Precisa começar com ${letra}`, tema: `Não é de ${inp.dataset.tema}: não vale ponto`, valida: 'Vale!' }[status] || '';
+    const status = letra ? conferir(inp.value, letra) : 'vazia';
+    inp.classList.toggle('invalida', status === 'letra');
+    inp.title = status === 'letra' ? `Precisa começar com ${letra}` : '';
   }
 
   function gritarStop() {
@@ -760,7 +762,8 @@
 
   // ---------- Conferência da rodada ----------
   // Tabela com as respostas de todos: verde = só um escreveu (10), amarelo = iguais (5), vermelho = não vale, cinza = em branco.
-  const DESCRICAO = { unica: 'só você', repetida: 'igual', vazia: 'em branco', letra: 'outra letra', tema: 'não é do tema' };
+  // Clicar numa resposta de outro jogador vota que ela não vale (clicar de novo desfaz); a maioria anula.
+  const DESCRICAO = { unica: 'só um escreveu', repetida: 'igual à de alguém', vazia: 'em branco', letra: 'começa com outra letra', anulada: 'anulada pelos votos' };
 
   function desenharResultado(v) {
     const modal = $('#modal-resultado');
@@ -796,8 +799,11 @@
       nome.className = 'jogador';
       nome.append(criarAvatar(j.nome, fotoDe(j.id)), nomeDe(j.id));
       tr.appendChild(nome);
+      const eleitores = v.jogadores.filter((x) => !x.bot && x.id !== j.id).length;
+      const possoVotar = j.id !== eu.id && !(v.jogadores.find((x) => x.id === eu.id) || {}).bot;
       for (const t of v.temas) {
         const d = (r.detalhe[j.id] || {})[t] || { texto: '', status: 'vazia', pontos: 0 };
+        const votos = v.votos[`${j.id}|${t}`] || [];
         const td = document.createElement('td');
         td.className = `resp-c ${d.status}`;
         td.title = DESCRICAO[d.status];
@@ -807,6 +813,20 @@
           pts.textContent = d.pontos ? `+${d.pontos}` : (d.status === 'letra' ? 'outra letra' : 'não vale');
           td.appendChild(pts);
         }
+        // Votos contra esta resposta
+        if (votos.length && eleitores) {
+          const n = document.createElement('span');
+          n.className = 'votos';
+          n.textContent = `✗ ${votos.length}/${eleitores}`;
+          td.appendChild(n);
+        }
+        const votavel = d.status !== 'vazia' && d.status !== 'letra';
+        if (possoVotar && votavel) {
+          td.classList.add('votavel');
+          if (votos.includes(eu.id)) td.classList.add('meu-voto');
+          td.title = votos.includes(eu.id) ? 'Você votou que não vale (clique para desfazer)' : 'Clique para votar que não vale';
+          td.addEventListener('click', () => agir({ tipo: 'votar', alvo: j.id, tema: t }));
+        }
         tr.appendChild(td);
       }
       const rodada = document.createElement('td');
@@ -814,7 +834,7 @@
       rodada.textContent = `+${r.totais[j.id] || 0}`;
       const total = document.createElement('td');
       total.className = 'total';
-      total.textContent = v.pontos[j.id] || 0;
+      total.textContent = (v.pontos[j.id] || 0) + (r.totais[j.id] || 0);
       tr.append(rodada, total);
       tbody.appendChild(tr);
     }
