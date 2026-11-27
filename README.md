@@ -15,6 +15,7 @@ Jogo de cartas no navegador, online com amigos (salas com código) ou treinando 
 - Jogue uma carta da mesma **cor** ou do mesmo **número/símbolo** da mesa.
 - **⊘ Pular**, **⇄ Inverter**, **+2**, **✦ Coringa** (escolhe a cor) e **+4**.
 - **Corte** (3 ou mais jogadores): quem tem uma carta idêntica (mesma cor e mesmo número/símbolo) à que acabou de ser jogada pode jogá-la fora da sua vez, antes do jogador da vez. Quem estava na vez perde a vez e a partida segue a partir de quem cortou. Coringas não cortam.
+- **Carta 0**: quem joga um 0 escolhe um jogador para ver as cartas dele ou trocar de mão com ele (ou não usar o efeito). A vez só passa depois da escolha.
 - **Acumular +2/+4**: um +2 é coberto por +2 de qualquer cor ou por +4; um +4 é coberto por +4, ou por +2 da cor escolhida. Quem não cobrir clica em **Pegar cartas** (ou no monte), pega tudo que acumulou e perde a vez.
 - Sem jogada, clique no monte para comprar.
 - Com 2 cartas na mão, clique em **UNO!** antes de jogar ou compre 2 de castigo.

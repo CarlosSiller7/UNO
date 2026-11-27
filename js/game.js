@@ -86,6 +86,7 @@
       this.acumulado = 0; // cartas que o jogador da vez terá de pegar se não cobrir o +2/+4
       this.podeCortar = false; // a última carta jogada ainda pode ser cortada?
       this.ultimo = null;      // índice de quem jogou a última carta
+      this.zeroPendente = false; // quem jogou um 0 ainda vai escolher ver ou trocar mãos
       this.vencedor = null;
 
       for (let r = 0; r < 7; r++) for (const j of this.jogadores) j.mao.push(this.monte.pop());
@@ -150,7 +151,7 @@
     }
 
     jogar(j, cartaId, corEscolhida) {
-      if (this.terminou) return false;
+      if (this.terminou || this.zeroPendente) return false;
       const p = this.jogadores[j];
       const i = p.mao.findIndex((c) => c.id === cartaId);
       if (i < 0) return false;
@@ -212,6 +213,12 @@
             this.avancar(1);
           }
           break;
+        case '0':
+          // A vez só passa depois que o jogador escolher o efeito (ver efeitoZero).
+          this.zeroPendente = true;
+          this.podeCortar = false;
+          this.ultimo = j;
+          return true;
         // +2/+4: o próximo decide se cobre ou pega as cartas acumuladas (ver sacar).
         default:
           this.avancar(1);
@@ -221,9 +228,39 @@
       return true;
     }
 
+    // Efeito do 0: opcao 'ver' (espia a mão do alvo), 'trocar' (troca de mão com o alvo) ou 'nada'.
+    efeitoZero(j, opcao, alvo) {
+      if (this.terminou || !this.zeroPendente || j !== this.vez) return false;
+      const p = this.jogadores[j];
+      if (opcao !== 'nada') {
+        const a = this.jogadores[alvo];
+        if (!a || alvo === j || (opcao !== 'ver' && opcao !== 'trocar')) return false;
+        if (opcao === 'trocar') {
+          [p.mao, a.mao] = [a.mao, p.mao];
+          p.disseUno = false;
+          a.disseUno = false;
+        }
+        this.registrar({ tipo: opcao === 'ver' ? 'espiou' : 'trocou', ator: p.id, alvo: a.id });
+      }
+      this.zeroPendente = false;
+      this.avancar(1);
+      this.podeCortar = true;
+      this.ultimo = j;
+      return true;
+    }
+
+    // Bot escolhe o efeito do 0: troca com quem tem menos cartas que ele, senão só espia.
+    zeroDoBot() {
+      const j = this.vez;
+      const outros = this.jogadores.map((x, i) => i).filter((i) => i !== j);
+      const menor = outros.reduce((a, b) => (this.jogadores[b].mao.length < this.jogadores[a].mao.length ? b : a));
+      const opcao = this.jogadores[menor].mao.length < this.atual.mao.length ? 'trocar' : 'ver';
+      return this.efeitoZero(j, opcao, menor);
+    }
+
     // Pega as cartas acumuladas pelos +2/+4 e perde a vez.
     sacar(j) {
-      if (this.terminou || j !== this.vez || !this.acumulado) return false;
+      if (this.terminou || j !== this.vez || !this.acumulado || this.zeroPendente) return false;
       const qtd = this.acumulado;
       this.acumulado = 0;
       this.podeCortar = false;
@@ -234,7 +271,7 @@
     }
 
     comprarNaVez(j) {
-      if (this.terminou || j !== this.vez || this.jaComprou || this.acumulado) return null;
+      if (this.terminou || j !== this.vez || this.jaComprou || this.acumulado || this.zeroPendente) return null;
       const [carta] = this.comprar(j, 1);
       this.jaComprou = true;
       this.podeCortar = false;
@@ -244,7 +281,7 @@
     }
 
     passar(j) {
-      if (this.terminou || j !== this.vez || !this.jaComprou) return false;
+      if (this.terminou || j !== this.vez || !this.jaComprou || this.zeroPendente) return false;
       this.registrar({ tipo: 'passou', ator: this.jogadores[j].id });
       this.podeCortar = false;
       this.avancar(1);

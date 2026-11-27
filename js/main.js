@@ -37,6 +37,8 @@
     if (id !== '#mesa') {
       $('#fim').hidden = true;
       $('#seletor-cor').hidden = true;
+      $('#modal-zero').hidden = true;
+      $('#espiar').hidden = true;
       cartaCoringa = null;
     }
   }
@@ -428,8 +430,10 @@
       $('#btn-sacar').textContent = `Pegar ${v.acumulado} cartas`;
       $('#btn-sacar').classList.toggle('unica', !minha.mao.some((c) => podeJogar(v, c)));
     }
+    desenharZero(v, euIdx, minhaVez && v.zeroPendente);
     let status = '';
-    if (!terminou && !minhaVez) status = `Vez de ${v.jogadores[v.vez].nome}…`;
+    if (!terminou && v.zeroPendente) status = minhaVez ? 'Escolha o efeito do 0.' : `${v.jogadores[v.vez].nome} está escolhendo o efeito do 0…`;
+    else if (!terminou && !minhaVez) status = `Vez de ${v.jogadores[v.vez].nome}…`;
     else if (sacar) status = `+${v.acumulado} para você! Cubra com ${v.topo.valor === '+4' ? `+4 ou +2 ${NOME_COR[v.corAtual]}` : '+2 ou +4'}, ou pegue as cartas.`;
     else if (minhaVez) status = v.jaComprou ? 'Jogue a carta comprada ou passe a vez.' : 'Sua vez!';
     $('#status').textContent = status;
@@ -448,9 +452,49 @@
     else $('#fim').hidden = true;
   }
 
+  // ---------- Efeito do 0 ----------
+  function desenharZero(v, euIdx, mostrar) {
+    $('#modal-zero').hidden = !mostrar;
+    if (!mostrar) return;
+    const lista = $('#zero-alvos');
+    lista.innerHTML = '';
+    const n = v.jogadores.length;
+    for (let k = 1; k < n; k++) {
+      const j = v.jogadores[(euIdx + k) % n];
+      const li = document.createElement('li');
+      const nome = document.createElement('span');
+      nome.className = 'nome';
+      nome.textContent = j.nome;
+      const cont = document.createElement('span');
+      cont.className = 'contagem';
+      cont.textContent = `${j.mao.length} ${j.mao.length === 1 ? 'carta' : 'cartas'}`;
+      const ver = document.createElement('button');
+      ver.className = 'secundario';
+      ver.textContent = 'Ver cartas';
+      ver.addEventListener('click', () => escolherZero('ver', j));
+      const trocar = document.createElement('button');
+      trocar.textContent = 'Trocar mãos';
+      trocar.addEventListener('click', () => escolherZero('trocar', j));
+      li.append(nome, cont, ver, trocar);
+      lista.appendChild(li);
+    }
+  }
+
+  function escolherZero(opcao, alvo) {
+    $('#modal-zero').hidden = true;
+    if (opcao === 'ver') {
+      $('#espiar-titulo').textContent = `Cartas de ${alvo.nome}`;
+      const cartas = $('#espiar-cartas');
+      cartas.innerHTML = '';
+      for (const c of ordenarMao(alvo.mao)) cartas.appendChild(criarCarta(c));
+      $('#espiar').hidden = false;
+    }
+    agir({ tipo: 'zero', opcao, alvo: alvo ? alvo.id : null });
+  }
+
   // ---------- Anúncios ("Fulano pegou quatro cartas!") ----------
   const EXTENSO = ['nenhuma', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'];
-  const IMPORTANTES = new Set(['inicio', 'pular', 'inverter', 'mais2', 'coringa', 'mais4', 'uno', 'esqueceuUno', 'venceu', 'saiu', 'sacou', 'cortou']);
+  const IMPORTANTES = new Set(['inicio', 'pular', 'inverter', 'mais2', 'coringa', 'mais4', 'uno', 'esqueceuUno', 'venceu', 'saiu', 'sacou', 'cortou', 'espiou', 'trocou']);
   let filaAnuncios = [];
   let anunciando = false;
   let ultimoSeq = 0;
@@ -477,6 +521,8 @@
       case 'mais4': return `${a} jogou +4 e escolheu ${cor}: ${alvo} cobre ou pega ${cartas(ev.acumulado)}!`;
       case 'sacou': return `${a} pegou ${cartas(ev.qtd)} e perdeu a vez!`;
       case 'cortou': return `${a} cortou com ${nomeCarta(ev.carta)} ${cor}! ${alvo} perdeu a vez.`;
+      case 'espiou': return ev.alvo === eu.id ? `${a} espiou as suas cartas!` : `${a} espiou as cartas de ${alvo}!`;
+      case 'trocou': return ev.alvo === eu.id ? `${a} trocou de mão com você!` : `${a} trocou de mão com ${alvo}!`;
       case 'uno': return `${a} gritou UNO!`;
       case 'esqueceuUno': return `${a} esqueceu de gritar UNO e pegou ${cartas(ev.qtd)}!`;
       case 'comprou': return ev.qtd ? `${a} pegou ${cartas(ev.qtd)}` : `${a} tentou comprar, mas o monte acabou`;
@@ -545,6 +591,10 @@
     const v = visao;
     const euIdx = v.jogadores.findIndex((j) => j.id === eu.id);
     if (v.vencedor !== null || cartaCoringa) return;
+    if (v.zeroPendente) {
+      avisar(v.vez === euIdx ? 'Escolha o efeito do 0.' : 'Espere a sua vez.');
+      return;
+    }
     if (v.vez !== euIdx) {
       if (corteValido(carta, v, euIdx)) agir({ tipo: 'jogar', cartaId: carta.id }); // corte!
       else avisar('Espere a sua vez.');
@@ -577,7 +627,7 @@
   function comprar() {
     const v = visao;
     const euIdx = v.jogadores.findIndex((j) => j.id === eu.id);
-    if (v.vencedor !== null || v.vez !== euIdx || cartaCoringa) return;
+    if (v.vencedor !== null || v.vez !== euIdx || cartaCoringa || v.zeroPendente) return;
     if (v.acumulado > 0) return agir({ tipo: 'sacar' });
     if (v.jaComprou) return;
     agir({ tipo: 'comprar' });
@@ -619,6 +669,8 @@
   $('#btn-uno').addEventListener('click', () => agir({ tipo: 'uno' }));
   $('#btn-passar').addEventListener('click', () => agir({ tipo: 'passar' }));
   $('#btn-sacar').addEventListener('click', comprar);
+  $('#btn-zero-nada').addEventListener('click', () => escolherZero('nada', null));
+  $('#btn-espiar-fechar').addEventListener('click', () => { $('#espiar').hidden = true; });
   $('#btn-de-novo').addEventListener('click', voltarAoLobby);
   $('#btn-sair-fim').addEventListener('click', () => { if (confirmarSaida()) sairDeTudo(); });
   $('#btn-sair-mesa').addEventListener('click', () => { if (confirmarSaida()) sairDeTudo(); });

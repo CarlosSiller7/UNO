@@ -37,6 +37,7 @@
         <li><b>+2</b>: o próximo compra 2 e perde a vez. <b>✦ Coringa</b>: você escolhe a cor. <b>+4</b>: escolhe a cor e o próximo compra 4.</li>
         <li><b>Acumular</b>: quem recebe um +2 pode cobrir com +2 de qualquer cor ou com +4. Um +4 é coberto por +4, ou por +2 da cor escolhida. Quem não cobrir pega tudo que acumulou e perde a vez.</li>
         <li><b>Corte</b> (3+ jogadores): tem uma carta <b>idêntica</b> (mesma cor e mesmo número/símbolo) à que acabou de ser jogada? Jogue-a antes de quem está na vez, que perde a vez. A partida segue a partir de você. Coringas não cortam.</li>
+        <li><b>0</b>: quem joga um 0 pode ver as cartas de um jogador ou trocar de mão com ele.</li>
         <li>Sem jogada? Clique no monte para comprar. Se a carta servir, pode jogá-la.</li>
         <li>Ao ficar com 2 cartas, clique em <b>UNO!</b> antes de jogar, ou compra 2 de castigo.</li>
         <li>Quem ficar sem cartas primeiro vence.</li>
@@ -112,6 +113,23 @@
         <button data-cor="azul" class="azul">Azul</button>
       </div>
       <button id="btn-cancelar-cor" class="secundario">Cancelar</button>
+    </div>
+  </div>
+
+  <div id="modal-zero" class="modal" hidden>
+    <div class="caixa">
+      <h2>Efeito do 0</h2>
+      <p class="dica">Escolha um jogador para ver as cartas dele ou trocar de mão com ele.</p>
+      <ul id="zero-alvos" class="zero-alvos"></ul>
+      <button id="btn-zero-nada" class="secundario">Não usar</button>
+    </div>
+  </div>
+
+  <div id="espiar" class="modal" hidden>
+    <div class="caixa">
+      <h2 id="espiar-titulo"></h2>
+      <div id="espiar-cartas" class="espiar-cartas"></div>
+      <button id="btn-espiar-fechar">Fechar</button>
     </div>
   </div>
 

@@ -332,6 +332,15 @@ button.link:hover { opacity: 1; transform: none; }
 .cores .verde { background: var(--verde); }
 .cores .azul { background: var(--azul); }
 
+/* Efeito do 0 */
+.zero-alvos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.zero-alvos li { display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, .06); border-radius: 10px; padding: 8px 10px; }
+.zero-alvos .nome { flex: 1; text-align: left; font-weight: 700; }
+.zero-alvos .contagem { opacity: .7; font-size: .9em; }
+.zero-alvos button { padding: 8px 12px; }
+.espiar-cartas { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: min(560px, 86vw); }
+.espiar-cartas .carta { width: 56px; height: 84px; border-width: 3px; font-size: .75em; }
+
 .aviso {
   position: fixed;
   left: 50%;

@@ -54,6 +54,9 @@
         case 'sacar':
           if (!p.sacar(j)) return;
           break;
+        case 'zero':
+          if (!p.efeitoZero(j, a.opcao, this.indiceDe(a.alvo))) return;
+          break;
         case 'comprar': {
           // Clicar no monte com +2/+4 acumulado é o mesmo que pegar as cartas.
           if (p.acumulado) {
@@ -129,6 +132,11 @@
       const p = this.partida;
       if (this.parado || p.terminou || !p.atual.bot) return;
       const j = p.vez;
+      if (p.zeroPendente) {
+        p.zeroDoBot();
+        this.mudou();
+        return;
+      }
       const jogada = jogadaDoBot(p);
       if (jogada) {
         if (p.atual.mao.length === 2 && Math.random() < 0.85) p.dizerUno(j); // às vezes esquecem!
@@ -156,6 +164,7 @@
         cartaCompradaId: p.cartaComprada ? p.cartaComprada.id : null,
         acumulado: p.acumulado,
         podeCortar: p.podeCortar,
+        zeroPendente: p.zeroPendente,
         ultimo: p.ultimo,
         vencedor: p.vencedor,
         monte: p.monte.length,
