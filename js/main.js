@@ -5,7 +5,7 @@
 //  - 'dono':    quem criou a sala. Roda o Motor e transmite a mesa para os outros.
 //  - 'convidado': entrou numa sala. Só envia jogadas e desenha o que o dono manda.
 (function () {
-  const { NOME_COR, CORES } = window.UnoJogo;
+  const { NOME_COR, CORES, cartaValida } = window.UnoJogo;
   const Motor = window.UnoMotor;
   const { conectar, gerarCodigo } = window.UnoRede;
 
@@ -327,10 +327,7 @@
   }
 
   // ---------- Mesa ----------
-  function podeJogar(v, carta) {
-    if (v.jaComprou && carta.id !== v.cartaCompradaId) return false;
-    return carta.cor === 'coringa' || carta.cor === v.corAtual || carta.valor === v.topo.valor;
-  }
+  const podeJogar = (v, carta) => cartaValida(carta, v);
 
   function agir(acao) {
     if (modo === 'convidado') conexao.enviar('acao', { ...acao, id: eu.id });
@@ -408,7 +405,7 @@
     indicador.textContent = NOME_COR[v.corAtual];
     $('#direcao').textContent = v.direcao === 1 ? '↻' : '↺';
     $('#qtd-monte').textContent = v.monte;
-    $('#monte').classList.toggle('clicavel', minhaVez && !v.jaComprou);
+    $('#monte').classList.toggle('clicavel', minhaVez && (!v.jaComprou || v.acumulado > 0));
 
     // Minha mão
     const mao = $('#mao');
@@ -424,11 +421,17 @@
     $('#btn-uno').disabled = !(minhaVez && minha.mao.length === 2 && !minha.disseUno);
     $('#btn-uno').classList.toggle('gritado', minha.disseUno);
     $('#btn-passar').hidden = !(minhaVez && v.jaComprou);
-    $('#status').textContent = terminou
-      ? ''
-      : minhaVez
-        ? v.jaComprou ? 'Jogue a carta comprada ou passe a vez.' : 'Sua vez!'
-        : `Vez de ${v.jogadores[v.vez].nome}…`;
+    const sacar = minhaVez && v.acumulado > 0;
+    $('#btn-sacar').hidden = !sacar;
+    if (sacar) {
+      $('#btn-sacar').textContent = `Pegar ${v.acumulado} cartas`;
+      $('#btn-sacar').classList.toggle('unica', !minha.mao.some((c) => podeJogar(v, c)));
+    }
+    let status = '';
+    if (!terminou && !minhaVez) status = `Vez de ${v.jogadores[v.vez].nome}…`;
+    else if (sacar) status = `+${v.acumulado} para você! Cubra com ${v.topo.valor === '+4' ? `+4 ou +2 ${NOME_COR[v.corAtual]}` : '+2 ou +4'}, ou pegue as cartas.`;
+    else if (minhaVez) status = v.jaComprou ? 'Jogue a carta comprada ou passe a vez.' : 'Sua vez!';
+    $('#status').textContent = status;
 
     // Histórico (mais recente em cima) + anúncios grandes do que ainda não foi mostrado
     const log = $('#log');
@@ -446,7 +449,7 @@
 
   // ---------- Anúncios ("Fulano pegou quatro cartas!") ----------
   const EXTENSO = ['nenhuma', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'];
-  const IMPORTANTES = new Set(['inicio', 'pular', 'inverter', 'mais2', 'coringa', 'mais4', 'uno', 'esqueceuUno', 'venceu', 'saiu']);
+  const IMPORTANTES = new Set(['inicio', 'pular', 'inverter', 'mais2', 'coringa', 'mais4', 'uno', 'esqueceuUno', 'venceu', 'saiu', 'sacou']);
   let filaAnuncios = [];
   let anunciando = false;
   let ultimoSeq = 0;
@@ -470,9 +473,10 @@
       }
       case 'pular': return ev.alvo === eu.id ? `${a} pulou a sua vez!` : `${a} pulou a vez de ${alvo}!`;
       case 'inverter': return ev.doisJogadores ? `${a} inverteu o jogo e joga de novo!` : `${a} inverteu o jogo!`;
-      case 'mais2': return `${a} jogou +2: ${alvo} pegou duas cartas e perdeu a vez!`;
+      case 'mais2': return `${a} jogou +2: ${alvo} cobre ou pega ${cartas(ev.acumulado)}!`;
       case 'coringa': return `${a} jogou Coringa e escolheu ${cor}!`;
-      case 'mais4': return `${a} jogou +4 e escolheu ${cor}: ${alvo} pegou quatro cartas!`;
+      case 'mais4': return `${a} jogou +4 e escolheu ${cor}: ${alvo} cobre ou pega ${cartas(ev.acumulado)}!`;
+      case 'sacou': return `${a} pegou ${cartas(ev.qtd)} e perdeu a vez!`;
       case 'uno': return `${a} gritou UNO!`;
       case 'esqueceuUno': return `${a} esqueceu de gritar UNO e pegou ${cartas(ev.qtd)}!`;
       case 'comprou': return ev.qtd ? `${a} pegou ${cartas(ev.qtd)}` : `${a} tentou comprar, mas o monte acabou`;
@@ -547,7 +551,10 @@
     }
     if (!podeJogar(v, carta)) {
       devolverCarta(el);
-      avisar(v.jaComprou ? 'Depois de comprar, só dá para jogar a carta comprada.' : 'Jogada inválida! A carta voltou para a mão.');
+      avisar(
+        v.jaComprou ? 'Depois de comprar, só dá para jogar a carta comprada.'
+          : v.acumulado > 0 ? 'Cubra o +2/+4 ou pegue as cartas.'
+            : 'Jogada inválida! A carta voltou para a mão.');
       return;
     }
     if (carta.cor === 'coringa') {
@@ -569,7 +576,9 @@
   function comprar() {
     const v = visao;
     const euIdx = v.jogadores.findIndex((j) => j.id === eu.id);
-    if (v.vencedor !== null || v.vez !== euIdx || v.jaComprou || cartaCoringa) return;
+    if (v.vencedor !== null || v.vez !== euIdx || cartaCoringa) return;
+    if (v.acumulado > 0) return agir({ tipo: 'sacar' });
+    if (v.jaComprou) return;
     agir({ tipo: 'comprar' });
   }
 
@@ -608,6 +617,7 @@
   $('#monte').addEventListener('click', comprar);
   $('#btn-uno').addEventListener('click', () => agir({ tipo: 'uno' }));
   $('#btn-passar').addEventListener('click', () => agir({ tipo: 'passar' }));
+  $('#btn-sacar').addEventListener('click', comprar);
   $('#btn-de-novo').addEventListener('click', voltarAoLobby);
   $('#btn-sair-fim').addEventListener('click', () => { if (confirmarSaida()) sairDeTudo(); });
   $('#btn-sair-mesa').addEventListener('click', () => { if (confirmarSaida()) sairDeTudo(); });

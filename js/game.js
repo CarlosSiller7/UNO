@@ -35,6 +35,22 @@
 
   const ehNumero = (c) => /^\d$/.test(c.valor);
 
+  // Regra compartilhada entre o motor e a tela.
+  // m: { topo, corAtual, acumulado, jaComprou, cartaCompradaId }
+  function cartaValida(carta, m) {
+    // Depois de comprar, só a carta comprada pode ser jogada.
+    if (m.jaComprou && carta.id !== m.cartaCompradaId) return false;
+    if (m.acumulado > 0) {
+      // Há +2/+4 acumulado: só vale cobrir.
+      // +2 na mesa: cobre com +2 de qualquer cor ou com +4.
+      // +4 na mesa: cobre com +4, ou com +2 da cor escolhida por quem jogou o +4.
+      if (carta.valor === '+4') return true;
+      if (carta.valor !== '+2') return false;
+      return m.topo.valor === '+2' || carta.cor === m.corAtual;
+    }
+    return carta.cor === 'coringa' || carta.cor === m.corAtual || carta.valor === m.topo.valor;
+  }
+
   function descrever(carta, cor) {
     const nomeCor = NOME_COR[cor];
     switch (carta.valor) {
@@ -58,6 +74,7 @@
       this.direcao = 1;
       this.jaComprou = false;
       this.cartaComprada = null;
+      this.acumulado = 0; // cartas que o jogador da vez terá de pegar se não cobrir o +2/+4
       this.vencedor = null;
 
       for (let r = 0; r < 7; r++) for (const j of this.jogadores) j.mao.push(this.monte.pop());
@@ -79,9 +96,13 @@
     }
 
     podeJogar(carta) {
-      // Depois de comprar, só a carta comprada pode ser jogada.
-      if (this.jaComprou && (!this.cartaComprada || carta.id !== this.cartaComprada.id)) return false;
-      return carta.cor === 'coringa' || carta.cor === this.corAtual || carta.valor === this.topo.valor;
+      return cartaValida(carta, {
+        topo: this.topo,
+        corAtual: this.corAtual,
+        acumulado: this.acumulado,
+        jaComprou: this.jaComprou,
+        cartaCompradaId: this.cartaComprada ? this.cartaComprada.id : null,
+      });
     }
 
     reabastecer() {
@@ -134,7 +155,9 @@
         return true;
       }
 
-      // Um evento só por jogada, já dizendo o efeito (ex.: "Bia jogou +2: Léo pegou duas cartas").
+      if (carta.valor === '+2' || carta.valor === '+4') this.acumulado += carta.valor === '+2' ? 2 : 4;
+
+      // Um evento só por jogada, já dizendo o efeito (ex.: "Bia jogou +2: Léo deve pegar duas cartas").
       const alvoIdx = this.indice(1);
       const TIPO_EVENTO = { pular: 'pular', inverter: 'inverter', '+2': 'mais2', coringa: 'coringa', '+4': 'mais4' };
       this.registrar({
@@ -143,6 +166,7 @@
         alvo: this.jogadores[alvoIdx].id,
         carta,
         cor,
+        acumulado: this.acumulado,
         doisJogadores: this.jogadores.length === 2,
       });
 
@@ -163,20 +187,26 @@
             this.avancar(1);
           }
           break;
-        case '+2':
-        case '+4': {
-          this.comprar(alvoIdx, carta.valor === '+2' ? 2 : 4);
-          this.avancar(2);
-          break;
-        }
+        // +2/+4: o próximo decide se cobre ou pega as cartas acumuladas (ver sacar).
         default:
           this.avancar(1);
       }
       return true;
     }
 
+    // Pega as cartas acumuladas pelos +2/+4 e perde a vez.
+    sacar(j) {
+      if (this.terminou || j !== this.vez || !this.acumulado) return false;
+      const qtd = this.acumulado;
+      this.acumulado = 0;
+      const compradas = this.comprar(j, qtd);
+      this.registrar({ tipo: 'sacou', ator: this.jogadores[j].id, qtd: compradas.length });
+      this.avancar(1);
+      return true;
+    }
+
     comprarNaVez(j) {
-      if (this.terminou || j !== this.vez || this.jaComprou) return null;
+      if (this.terminou || j !== this.vez || this.jaComprou || this.acumulado) return null;
       const [carta] = this.comprar(j, 1);
       this.jaComprou = true;
       this.cartaComprada = carta || null;
@@ -235,5 +265,5 @@
     return { carta, cor: carta.cor === 'coringa' ? corPreferida(mao, carta) : null };
   }
 
-  window.UnoJogo = { Partida, jogadaDoBot, CORES, NOME_COR, descrever };
+  window.UnoJogo = { Partida, jogadaDoBot, cartaValida, CORES, NOME_COR, descrever };
 })();

@@ -47,7 +47,15 @@
         case 'passar':
           if (!p.passar(j)) return;
           break;
+        case 'sacar':
+          if (!p.sacar(j)) return;
+          break;
         case 'comprar': {
+          // Clicar no monte com +2/+4 acumulado é o mesmo que pegar as cartas.
+          if (p.acumulado) {
+            if (!p.sacar(j)) return;
+            break;
+          }
           if (p.vez !== j || p.jaComprou) return;
           const carta = p.comprarNaVez(j);
           if (!carta || !p.podeJogar(carta)) {
@@ -95,6 +103,8 @@
       if (jogada) {
         if (p.atual.mao.length === 2 && Math.random() < 0.85) p.dizerUno(j); // às vezes esquecem!
         p.jogar(j, jogada.carta.id, jogada.cor);
+      } else if (p.acumulado) {
+        p.sacar(j); // não tem como cobrir o +2/+4
       } else if (!p.jaComprou) {
         p.comprarNaVez(j);
       } else {
@@ -114,6 +124,7 @@
         direcao: p.direcao,
         jaComprou: p.jaComprou,
         cartaCompradaId: p.cartaComprada ? p.cartaComprada.id : null,
+        acumulado: p.acumulado,
         vencedor: p.vencedor,
         monte: p.monte.length,
         jogoId: this.jogoId,

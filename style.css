@@ -390,3 +390,7 @@ button.link:hover { opacity: 1; transform: none; }
   #mao .carta + .carta { margin-left: -26px; }
   .oponente { min-width: 100px; padding: 6px 8px; }
 }
+
+/* Pegar as cartas acumuladas de +2/+4 */
+.btn-sacar { background: var(--vermelho); color: #fff; }
+.btn-sacar.unica { animation: pulsar 1s infinite; }
