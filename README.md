@@ -11,7 +11,7 @@ Nome e foto de perfil ficam salvos no navegador e valem para todos os jogos.
 ## UNO
 
 1. Digite seu nome (e, se quiser, escolha uma foto de perfil).
-2. **Criar sala**: gera um código de 5 caracteres para passar aos amigos. O dono pode adicionar bots e inicia a partida (de 2 a 5 jogadores).
+2. **Criar sala**: gera um código de 5 caracteres para passar aos amigos. O dono escolhe o **limite de jogadores** (de 2 a 10, padrão 5), pode adicionar bots e inicia a partida.
 3. **Entrar**: digite o código que recebeu.
 4. **Treinar sozinho**: partida local contra bots, sem internet.
 
@@ -29,7 +29,7 @@ Durante a partida toca uma música de fundo baixinha (botão 🔊/🔇 na mesa).
 
 ## Adedonha
 
-A sala funciona como a do UNO: de 2 a 5 jogadores, o dono adiciona bots, e quem sai no meio da partida vira bot.
+A sala funciona como a do UNO: o dono escolhe o limite de jogadores (de 2 a 10), adiciona bots, e quem sai no meio da partida vira bot.
 Também dá para **treinar sozinho contra bots**.
 
 1. O dono escolhe **10 temas** e o número de **rodadas** (linhas do papel).
@@ -37,7 +37,7 @@ Também dá para **treinar sozinho contra bots**.
    Os papéis dos colegas aparecem virados de costas.
 3. Antes de cada linha, todos escolhem de **1 a 5 dedos** numa placa. A soma conta o alfabeto (com K, W e Y) e dá a letra: 5 = E, 11 = K, e depois do Z volta ao A.
 4. Escreva uma palavra com a letra para cada tema. O jogo confere se a palavra é mesmo do tema (verde vale, vermelho não vale).
-5. Todos preenchem ao mesmo tempo, sem relógio. O primeiro que completar tudo e apertar **STOP!** encerra a linha para todos.
+5. Todos preenchem ao mesmo tempo, sem relógio, e ninguém é obrigado a preencher tudo. O primeiro que apertar **STOP!** encerra a linha para todos.
 6. Aparece a **conferência** com as respostas de todos (verde = só um escreveu, amarelo = iguais, vermelho = não vale). Quando todos apertam **Próxima rodada**, começa a próxima linha.
 
 Pontos: resposta só sua **10**, igual à de um ou mais colegas **5** (sem diferenciar maiúsculas e acentos), em branco, com outra letra ou fora do tema **0**.

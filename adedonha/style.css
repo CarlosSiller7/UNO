@@ -18,16 +18,6 @@ body { background: radial-gradient(ellipse at center, #2b4a8a 0%, #1a2d5c 60%, #
 .temas button:disabled { cursor: default; opacity: .45; }
 .temas button.marcado:disabled { opacity: 1; }
 .temas.travado button { cursor: default; }
-.config { display: flex; gap: 12px; flex-wrap: wrap; }
-.config label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 14px; flex: 1; min-width: 140px; }
-select {
-  font: inherit;
-  padding: 9px 10px;
-  border-radius: 10px;
-  border: 2px solid rgba(255, 255, 255, .2);
-  background: #1c2a4d;
-  color: var(--texto);
-}
 
 /* ---------- Partida ---------- */
 #partida {

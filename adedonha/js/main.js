@@ -12,11 +12,13 @@
   const { criarAvatar, nomeLivre, fotoValida } = window.Perfil;
 
   const JOGO = 'adedonha';        // prefixo dos canais das salas
-  const MAX_JOGADORES = 5;
+  const LIMITE_MINIMO = 2;
+  const LIMITE_MAXIMO = 10;
+  const LIMITE_PADRAO = 5;
   const QTD_TEMAS = 10;
-  const NOMES_BOTS = ['Bia', 'Léo', 'Davi', 'Nina', 'Caio'];
+  const NOMES_BOTS = ['Bia', 'Léo', 'Davi', 'Nina', 'Caio', 'Lia', 'Téo', 'Malu', 'Rafa', 'Juju'];
   const TEMPO_DEDOS = 20000;      // tempo para escolher os dedos
-  const BOT_STOP = [60000, 100000]; // sem relógio: um bot que completou tudo grita STOP nesse intervalo
+  const BOT_STOP = [60000, 100000]; // sem relógio: um bot grita STOP em algum momento desse intervalo
   const TEMPO_REVELAR = 3800;     // contagem dos dedos até a letra
   const ESPERA_COLETA = 1500;     // depois do STOP, tempo para chegarem as últimas respostas
   const ATRASO_ENVIO = 700;       // respostas parciais vão para o dono enquanto a pessoa digita
@@ -95,7 +97,7 @@
     carregando();
     modo = 'dono';
     vistos = new Set();
-    sala = { codigo, donoId: eu.id, jogadores: [{ id: eu.id, nome: eu.nome, bot: false, foto: eu.foto }], config: configPadrao(), emJogo: false };
+    sala = { codigo, donoId: eu.id, jogadores: [{ id: eu.id, nome: eu.nome, bot: false, foto: eu.foto }], config: configPadrao(), emJogo: false, limite: LIMITE_PADRAO };
     publicarSala();
     mostrarTela('#lobby');
   }
@@ -135,7 +137,7 @@
     if (!lerNome()) return;
     modo = 'treino';
     conexao = null;
-    sala = { codigo: null, donoId: eu.id, jogadores: [{ id: eu.id, nome: eu.nome, bot: false, foto: eu.foto }], config: configPadrao(), emJogo: false };
+    sala = { codigo: null, donoId: eu.id, jogadores: [{ id: eu.id, nome: eu.nome, bot: false, foto: eu.foto }], config: configPadrao(), emJogo: false, limite: LIMITE_PADRAO };
     adicionarBot();
     mostrarTela('#lobby');
   }
@@ -171,7 +173,7 @@
   }
 
   function adicionarBot() {
-    if (!souDono() || sala.emJogo || sala.jogadores.length >= MAX_JOGADORES) return;
+    if (!souDono() || sala.emJogo || sala.jogadores.length >= limite()) return;
     const nomeBase = NOMES_BOTS.find((n) => !sala.jogadores.some((j) => j.nome === n)) || 'Bot';
     sala.jogadores.push({ id: 'bot-' + novoId(), nome: nomeLivre(nomeBase, sala.jogadores), bot: true, foto: null });
     publicarSala();
@@ -206,7 +208,7 @@
         depois(TEMPO_REVELAR, () => jogo.comecarEscrita());
         break;
       case 'jogando': {
-        // Não tem relógio: a rodada só acaba no STOP. Um bot que completou o papel também pode gritar.
+        // Não tem relógio: a rodada só acaba no STOP. Um bot também pode gritar.
         const bots = jogo.botsQuePodemStop();
         if (bots.length) {
           const ms = BOT_STOP[0] + Math.random() * (BOT_STOP[1] - BOT_STOP[0]);
@@ -273,7 +275,7 @@
         return;
       }
       if (sala.emJogo) return conexao.enviar('recusado', { id: dados.id, motivo: 'A partida já começou nessa sala.' });
-      if (sala.jogadores.length >= MAX_JOGADORES) return conexao.enviar('recusado', { id: dados.id, motivo: 'A sala está cheia.' });
+      if (sala.jogadores.length >= limite()) return conexao.enviar('recusado', { id: dados.id, motivo: 'A sala está cheia.' });
       const nome = String(dados.nome || 'Jogador').slice(0, 16);
       sala.jogadores.push({ id: dados.id, nome: nomeLivre(nome, sala.jogadores), bot: false, foto: fotoValida(dados.foto) });
       vistos.add(dados.id);
@@ -348,6 +350,31 @@
   }
 
   // ---------- Sala de espera ----------
+  // Limite de jogadores da sala: o dono escolhe de LIMITE_MINIMO a LIMITE_MAXIMO (nunca menos do que já tem na sala).
+  const limite = () => (sala && sala.limite) || LIMITE_PADRAO;
+
+  function desenharLimite(dono) {
+    const sel = $('#cfg-limite');
+    sel.innerHTML = '';
+    const minimo = Math.max(LIMITE_MINIMO, sala.jogadores.length);
+    for (let n = LIMITE_MINIMO; n <= LIMITE_MAXIMO; n++) {
+      const op = document.createElement('option');
+      op.value = String(n);
+      op.textContent = `${n} jogadores`;
+      op.disabled = n < minimo;
+      sel.appendChild(op);
+    }
+    sel.value = String(limite());
+    sel.disabled = !dono || sala.emJogo;
+  }
+
+  function mudarLimite() {
+    if (!souDono() || sala.emJogo) return;
+    const n = Number($('#cfg-limite').value);
+    if (n >= Math.max(LIMITE_MINIMO, sala.jogadores.length) && n <= LIMITE_MAXIMO) sala.limite = n;
+    publicarSala();
+  }
+
   function desenharLobby() {
     if (!sala) return;
     const dono = souDono();
@@ -357,7 +384,8 @@
     $('#lobby-codigo').parentElement.hidden = !online;
     $('#lobby-dica').hidden = !online || !dono;
     $('#lobby-codigo').textContent = sala.codigo || '';
-    $('#lobby-qtd').textContent = `(${sala.jogadores.length}/${MAX_JOGADORES})`;
+    $('#lobby-qtd').textContent = `(${sala.jogadores.length}/${limite()})`;
+    desenharLimite(dono);
 
     const lista = $('#lobby-jogadores');
     lista.innerHTML = '';
@@ -412,7 +440,7 @@
 
     $('#lobby-dono').hidden = !dono;
     $('#lobby-espera').hidden = dono;
-    $('#btn-add-bot').disabled = sala.jogadores.length >= MAX_JOGADORES;
+    $('#btn-add-bot').disabled = sala.jogadores.length >= limite();
     let motivo = '';
     if (sala.jogadores.length < 2) motivo = 'Precisa de pelo menos 2 jogadores';
     else if (cfg.temas.length !== QTD_TEMAS) motivo = `Escolha ${QTD_TEMAS} temas`;
@@ -657,16 +685,9 @@
 
   function gritarStop() {
     if (!visao || visao.fase !== 'jogando') return;
-    const respostas = minhasRespostas();
-    const faltando = visao.temas.filter((t) => !(respostas[t] || '').trim());
-    if (faltando.length) {
-      avisar(`Falta preencher: ${faltando.join(', ')}.`);
-      const vazio = [...document.querySelectorAll('#papel tr.atual input')].find((i) => !i.value.trim());
-      if (vazio) vazio.focus();
-      return;
-    }
+    // Não precisa preencher tudo: o que ficar em branco vale 0.
     clearTimeout(timerEnvio);
-    agir({ tipo: 'stop', respostas });
+    agir({ tipo: 'stop', respostas: minhasRespostas() });
   }
 
   // ---------- Placa dos dedos ----------
@@ -865,6 +886,7 @@
   });
   $('#cfg-rodadas').addEventListener('change', mudarConfig);
   $('#btn-add-bot').addEventListener('click', adicionarBot);
+  $('#cfg-limite').addEventListener('change', mudarLimite);
   $('#btn-iniciar').addEventListener('click', iniciarPartida);
   $('#btn-sair-lobby').addEventListener('click', () => { if (confirmarSaida()) sairDeTudo(); });
 

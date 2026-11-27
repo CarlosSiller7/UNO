@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Adedonha · Sala de Jogos</title>
-  <link rel="stylesheet" href="../comum/base.css?v=20261127-2">
-  <link rel="stylesheet" href="style.css?v=20261127-2">
+  <link rel="stylesheet" href="../comum/base.css?v=20261127-4">
+  <link rel="stylesheet" href="style.css?v=20261127-4">
 </head>
 <body>
   <!-- Tela 1: nome e escolha de sala -->
@@ -49,7 +49,7 @@
       <ul>
         <li>Cada rodada é uma <b>linha</b> do papel. Antes dela, todos escolhem de <b>1 a 5 dedos</b>: a soma conta o alfabeto e dá a letra (5 = E, 11 = K…).</li>
         <li>Escreva uma palavra com a letra para cada tema. O jogo confere se a palavra é mesmo do tema: se não for, não vale.</li>
-        <li>Todos preenchem ao mesmo tempo, sem relógio. O primeiro que completar tudo e apertar <b>STOP!</b> encerra a rodada para todo mundo.</li>
+        <li>Todos preenchem ao mesmo tempo, sem relógio. Não precisa preencher tudo: o primeiro que apertar <b>STOP!</b> encerra a rodada para todo mundo.</li>
         <li>Depois do STOP, as respostas de todos aparecem para conferir. Quando todos apertarem <b>Próxima rodada</b>, começa a próxima linha.</li>
         <li>Resposta só sua: <b>10 pontos</b>. Igual à de alguém: <b>5</b>. Em branco ou que não vale: <b>0</b>.</li>
         <li>Os pontos de cada linha vão para a coluna <b>Total</b>. Quem somar mais no fim vence.</li>
@@ -74,6 +74,9 @@
       <div id="temas" class="temas"></div>
 
       <div class="config">
+        <label>Limite de jogadores
+          <select id="cfg-limite"></select>
+        </label>
         <label>Rodadas (linhas do papel)
           <select id="cfg-rodadas">
             <option value="3">3</option>
@@ -176,11 +179,11 @@
   <div id="aviso" class="aviso"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../comum/config.js?v=20261127-2"></script>
-  <script src="../comum/perfil.js?v=20261127-2"></script>
-  <script src="../comum/rede.js?v=20261127-2"></script>
-  <script src="js/palavras.js?v=20261127-2"></script>
-  <script src="js/regras.js?v=20261127-2"></script>
-  <script src="js/main.js?v=20261127-2"></script>
+  <script src="../comum/config.js?v=20261127-4"></script>
+  <script src="../comum/perfil.js?v=20261127-4"></script>
+  <script src="../comum/rede.js?v=20261127-4"></script>
+  <script src="js/palavras.js?v=20261127-4"></script>
+  <script src="js/regras.js?v=20261127-4"></script>
+  <script src="js/main.js?v=20261127-4"></script>
 </body>
 </html>

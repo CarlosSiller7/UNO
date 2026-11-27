@@ -158,6 +158,19 @@ p.erro:empty { display: none; }
   line-height: 1.2;
 }
 .remover:hover { background: var(--vermelho); }
+/* Configurações da sala (limite de jogadores, rodadas...) */
+.config { display: flex; gap: 12px; flex-wrap: wrap; }
+.config label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 14px; flex: 1; min-width: 140px; }
+select {
+  font: inherit;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, .2);
+  background: rgba(0, 0, 0, .45);
+  color: var(--texto);
+}
+select option { background: #1d2433; }
+select:disabled { opacity: .8; }
 .regras { max-width: 520px; text-align: left; background: rgba(0, 0, 0, .25); border-radius: 12px; padding: 10px 16px; }
 .regras summary { cursor: pointer; font-weight: 700; }
 .regras li { margin: 6px 0; }

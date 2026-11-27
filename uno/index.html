@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>UNO · Sala de Jogos</title>
-  <link rel="stylesheet" href="../comum/base.css?v=20261127-2">
-  <link rel="stylesheet" href="style.css?v=20261127-2">
+  <link rel="stylesheet" href="../comum/base.css?v=20261127-4">
+  <link rel="stylesheet" href="style.css?v=20261127-4">
 </head>
 <body>
   <!-- Tela 1: nome e escolha de sala -->
@@ -72,6 +72,12 @@
 
       <h3>Jogadores <span id="lobby-qtd"></span></h3>
       <ul id="lobby-jogadores"></ul>
+
+      <div class="config">
+        <label>Limite de jogadores
+          <select id="cfg-limite"></select>
+        </label>
+      </div>
 
       <div id="lobby-dono" class="coluna">
         <button id="btn-add-bot" class="secundario">+ Adicionar bot</button>
@@ -171,11 +177,11 @@
   <div id="aviso" class="aviso"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="../comum/config.js?v=20261127-2"></script>
-  <script src="../comum/perfil.js?v=20261127-2"></script>
-  <script src="js/game.js?v=20261127-2"></script>
-  <script src="js/motor.js?v=20261127-2"></script>
-  <script src="../comum/rede.js?v=20261127-2"></script>
-  <script src="js/main.js?v=20261127-2"></script>
+  <script src="../comum/config.js?v=20261127-4"></script>
+  <script src="../comum/perfil.js?v=20261127-4"></script>
+  <script src="js/game.js?v=20261127-4"></script>
+  <script src="js/motor.js?v=20261127-4"></script>
+  <script src="../comum/rede.js?v=20261127-4"></script>
+  <script src="js/main.js?v=20261127-4"></script>
 </body>
 </html>

@@ -10,9 +10,11 @@
   const { conectar, gerarCodigo } = window.Salas;
   const { criarAvatar, nomeLivre, fotoValida } = window.Perfil;
 
-  const MAX_JOGADORES = 5;
+  const LIMITE_MINIMO = 2;
+  const LIMITE_MAXIMO = 10;
+  const LIMITE_PADRAO = 5;
   const VOLUME_MUSICA = 0.12; // música de fundo baixinha (0 a 1)
-  const NOMES_BOTS = ['Bia', 'Léo', 'Davi', 'Nina', 'Caio'];
+  const NOMES_BOTS = ['Bia', 'Léo', 'Davi', 'Nina', 'Caio', 'Lia', 'Téo', 'Malu', 'Rafa', 'Juju'];
   const SIMBOLO = { pular: '⊘', inverter: '⇄', '+2': '+2', coringa: '✦', '+4': '+4' };
   const ORDEM_COR = [...CORES, 'coringa'];
 
@@ -114,7 +116,7 @@
     carregando();
     modo = 'dono';
     vistos = new Set();
-    sala = { codigo, donoId: eu.id, jogadores: [{ id: eu.id, nome: eu.nome, bot: false, foto: eu.foto }], emJogo: false };
+    sala = { codigo, donoId: eu.id, jogadores: [{ id: eu.id, nome: eu.nome, bot: false, foto: eu.foto }], emJogo: false, limite: LIMITE_PADRAO };
     publicarSala();
     mostrarTela('#lobby');
   }
@@ -154,7 +156,7 @@
     if (!lerNome()) return;
     modo = 'treino';
     conexao = null;
-    sala = { codigo: null, donoId: eu.id, jogadores: [{ id: eu.id, nome: eu.nome, bot: false, foto: eu.foto }], emJogo: false };
+    sala = { codigo: null, donoId: eu.id, jogadores: [{ id: eu.id, nome: eu.nome, bot: false, foto: eu.foto }], emJogo: false, limite: LIMITE_PADRAO };
     adicionarBot();
     mostrarTela('#lobby');
   }
@@ -184,7 +186,7 @@
   }
 
   function adicionarBot() {
-    if (!souDono() || sala.emJogo || sala.jogadores.length >= MAX_JOGADORES) return;
+    if (!souDono() || sala.emJogo || sala.jogadores.length >= limite()) return;
     const nomeBase = NOMES_BOTS.find((n) => !sala.jogadores.some((j) => j.nome === n)) || 'Bot';
     sala.jogadores.push({ id: 'bot-' + novoId(), nome: nomeLivre(nomeBase, sala.jogadores), bot: true });
     publicarSala();
@@ -228,7 +230,7 @@
         return;
       }
       if (sala.emJogo) return conexao.enviar('recusado', { id: dados.id, motivo: 'A partida já começou nessa sala.' });
-      if (sala.jogadores.length >= MAX_JOGADORES) return conexao.enviar('recusado', { id: dados.id, motivo: 'A sala está cheia.' });
+      if (sala.jogadores.length >= limite()) return conexao.enviar('recusado', { id: dados.id, motivo: 'A sala está cheia.' });
       const nome = String(dados.nome || 'Jogador').slice(0, 16);
       sala.jogadores.push({ id: dados.id, nome: nomeLivre(nome, sala.jogadores), bot: false, foto: fotoValida(dados.foto) });
       vistos.add(dados.id);
@@ -300,6 +302,31 @@
   }
 
   // ---------- Sala de espera ----------
+  // Limite de jogadores da sala: o dono escolhe de LIMITE_MINIMO a LIMITE_MAXIMO (nunca menos do que já tem na sala).
+  const limite = () => (sala && sala.limite) || LIMITE_PADRAO;
+
+  function desenharLimite(dono) {
+    const sel = $('#cfg-limite');
+    sel.innerHTML = '';
+    const minimo = Math.max(LIMITE_MINIMO, sala.jogadores.length);
+    for (let n = LIMITE_MINIMO; n <= LIMITE_MAXIMO; n++) {
+      const op = document.createElement('option');
+      op.value = String(n);
+      op.textContent = `${n} jogadores`;
+      op.disabled = n < minimo;
+      sel.appendChild(op);
+    }
+    sel.value = String(limite());
+    sel.disabled = !dono || sala.emJogo;
+  }
+
+  function mudarLimite() {
+    if (!souDono() || sala.emJogo) return;
+    const n = Number($('#cfg-limite').value);
+    if (n >= Math.max(LIMITE_MINIMO, sala.jogadores.length) && n <= LIMITE_MAXIMO) sala.limite = n;
+    publicarSala();
+  }
+
   function desenharLobby() {
     if (!sala) return;
     const dono = souDono();
@@ -309,7 +336,8 @@
     $('#lobby-codigo').parentElement.hidden = !online;
     $('#lobby-dica').hidden = !online || !dono;
     $('#lobby-codigo').textContent = sala.codigo || '';
-    $('#lobby-qtd').textContent = `(${sala.jogadores.length}/${MAX_JOGADORES})`;
+    $('#lobby-qtd').textContent = `(${sala.jogadores.length}/${limite()})`;
+    desenharLimite(dono);
 
     const lista = $('#lobby-jogadores');
     lista.innerHTML = '';
@@ -342,7 +370,7 @@
 
     $('#lobby-dono').hidden = !dono;
     $('#lobby-espera').hidden = dono;
-    $('#btn-add-bot').disabled = sala.jogadores.length >= MAX_JOGADORES;
+    $('#btn-add-bot').disabled = sala.jogadores.length >= limite();
     $('#btn-iniciar').disabled = sala.jogadores.length < 2;
     $('#btn-iniciar').textContent = sala.jogadores.length < 2 ? 'Precisa de pelo menos 2 jogadores' : 'Iniciar partida';
     $('#btn-sair-lobby').textContent = modo === 'treino' ? 'Voltar' : 'Sair da sala';
@@ -681,6 +709,7 @@
     }
   });
   $('#btn-add-bot').addEventListener('click', adicionarBot);
+  $('#cfg-limite').addEventListener('change', mudarLimite);
   $('#btn-iniciar').addEventListener('click', iniciarPartida);
   $('#btn-sair-lobby').addEventListener('click', () => { if (confirmarSaida()) sairDeTudo(); });
 

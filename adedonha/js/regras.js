@@ -3,7 +3,7 @@
 // Cada rodada é uma linha do papel:
 //  1. 'dedos':     cada um escolhe de 1 a 5 dedos; a soma conta o alfabeto e dá a letra (5 = E).
 //  2. 'revelando': todos veem os dedos, a soma e a letra.
-//  3. 'jogando':   todos preenchem ao mesmo tempo, sem relógio; o primeiro a completar tudo e gritar STOP encerra.
+//  3. 'jogando':   todos preenchem ao mesmo tempo, sem relógio; o primeiro a gritar STOP encerra (pode deixar campos em branco).
 //  4. 'coletando': chegam as últimas respostas.
 //  5. 'resultado': todas as respostas aparecem conferidas; quando todos apertam "Próxima rodada", segue.
 (function () {
@@ -120,13 +120,9 @@
       return true;
     }
 
-    // Bots que preencheram tudo podem gritar STOP (o motor decide quando).
+    // Qualquer bot pode gritar STOP (o motor decide quando).
     botsQuePodemStop() {
-      return this.jogadores.filter((j) => j.bot && this.completo(this.respostas[j.id])).map((j) => j.id);
-    }
-
-    completo(respostas) {
-      return !!respostas && this.temas.every((t) => (respostas[t] || '').trim());
+      return this.jogadores.filter((j) => j.bot).map((j) => j.id);
     }
 
     receberRespostas(id, respostas) {
@@ -136,11 +132,10 @@
       return true;
     }
 
-    // STOP só vale com todos os temas preenchidos.
+    // Qualquer um pode gritar STOP, mesmo com campos em branco (em branco vale 0).
     stop(id, respostas) {
       if (this.fase !== 'jogando' || !this.temJogador(id)) return false;
       const limpas = this.jogador(id).bot ? this.respostas[id] : limparRespostas(respostas, this.temas);
-      if (!this.completo(limpas)) return false;
       this.respostas[id] = limpas;
       this.stopPor = id;
       this.fase = 'coletando';
