@@ -7,12 +7,11 @@
 (function () {
   const { NOME_COR, CORES, cartaValida, corteValido } = window.UnoJogo;
   const Motor = window.UnoMotor;
-  const { conectar, gerarCodigo } = window.UnoRede;
+  const { conectar, gerarCodigo } = window.Salas;
+  const { criarAvatar, nomeLivre, fotoValida } = window.Perfil;
 
   const MAX_JOGADORES = 5;
   const VOLUME_MUSICA = 0.12; // música de fundo baixinha (0 a 1)
-  const TAM_FOTO = 96;    // lado da foto de perfil, em px
-  const MAX_FOTO = 40000; // tamanho máximo aceito da foto (caracteres do data URL)
   const NOMES_BOTS = ['Bia', 'Léo', 'Davi', 'Nina', 'Caio'];
   const SIMBOLO = { pular: '⊘', inverter: '⇄', '+2': '+2', coringa: '✦', '+4': '+4' };
   const ORDEM_COR = [...CORES, 'coringa'];
@@ -23,7 +22,7 @@
     (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
 
   // ---------- Estado ----------
-  const eu = { id: novoId(), nome: '', foto: lerFotoSalva() };
+  const eu = { id: novoId(), nome: '', foto: null };
   let modo = null;
   let conexao = null;
   let sala = null;        // { codigo, donoId, jogadores: [{id, nome, bot}], emJogo }
@@ -34,94 +33,10 @@
   let cartaCoringa = null;
   let timerAviso = null;
 
-  // ---------- Foto de perfil ----------
-  // Fica no localStorage e vai junto com o jogador na sala (não na foto da mesa, que é enviada a cada jogada).
-  function lerFotoSalva() {
-    try { return fotoValida(localStorage.getItem('uno-foto')); } catch { return null; }
-  }
-
-  function fotoValida(f) {
-    return typeof f === 'string' && f.startsWith('data:image/') && f.length <= MAX_FOTO ? f : null;
-  }
-
-  // Recorta o centro da imagem em quadrado e reduz para TAM_FOTO px (JPEG), para viajar leve pela sala.
-  function reduzirFoto(arquivo) {
-    return new Promise((resolver, rejeitar) => {
-      const url = URL.createObjectURL(arquivo);
-      const img = new Image();
-      img.onload = () => {
-        const lado = Math.min(img.naturalWidth, img.naturalHeight);
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = TAM_FOTO;
-        canvas.getContext('2d').drawImage(
-          img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, TAM_FOTO, TAM_FOTO);
-        URL.revokeObjectURL(url);
-        resolver(canvas.toDataURL('image/jpeg', 0.8));
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        rejeitar(new Error('Não deu para abrir essa imagem.'));
-      };
-      img.src = url;
-    });
-  }
-
-  async function escolherFoto(arquivo) {
-    if (!arquivo) return;
-    try {
-      const foto = fotoValida(await reduzirFoto(arquivo));
-      if (!foto) throw new Error('Essa imagem não serve. Tente outra.');
-      eu.foto = foto;
-      try { localStorage.setItem('uno-foto', foto); } catch { /* sem armazenamento: vale só nesta visita */ }
-      erroEntrada();
-    } catch (e) {
-      erroEntrada(e.message);
-    }
-    desenharPerfil();
-  }
-
-  function removerFoto() {
-    eu.foto = null;
-    try { localStorage.removeItem('uno-foto'); } catch { /* ignora */ }
-    desenharPerfil();
-  }
-
-  // Quem não tem foto aparece com a inicial numa cor fixa pelo nome.
-  function corDoNome(nome) {
-    let h = 0;
-    for (const ch of nome || '?') h = (h * 31 + ch.charCodeAt(0)) % 360;
-    return `hsl(${h} 55% 42%)`;
-  }
-
-  function preencherAvatar(el, nome, foto) {
-    el.innerHTML = '';
-    el.style.setProperty('--fundo', corDoNome(nome));
-    if (foto) {
-      const img = document.createElement('img');
-      img.src = foto;
-      img.alt = '';
-      el.appendChild(img);
-    } else if (nome) {
-      el.textContent = nome.trim().charAt(0).toUpperCase();
-    }
-    return el;
-  }
-
-  function criarAvatar(nome, foto) {
-    const el = document.createElement('span');
-    el.className = 'avatar';
-    return preencherAvatar(el, nome, foto);
-  }
-
+  // Foto e nome ficam em ../comum/perfil.js (iguais em todos os jogos).
   function fotoDe(id) {
     const j = sala && sala.jogadores.find((x) => x.id === id);
     return j ? j.foto || null : null;
-  }
-
-  function desenharPerfil() {
-    preencherAvatar($('#btn-foto'), $('#nome').value.trim(), eu.foto);
-    $('#btn-remover-foto').hidden = !eu.foto;
-    $('#btn-escolher-foto').textContent = eu.foto ? 'Trocar foto' : 'Escolher foto';
   }
 
   // ---------- Música de fundo ----------
@@ -181,23 +96,7 @@
     $('#erro-entrada').textContent = msg || '';
   }
 
-  function lerNome() {
-    const nome = $('#nome').value.replace(/\s+/g, ' ').trim().slice(0, 16);
-    if (!nome) {
-      erroEntrada('Digite seu nome primeiro.');
-      $('#nome').focus();
-      return null;
-    }
-    localStorage.setItem('uno-nome', nome);
-    eu.nome = nome;
-    return nome;
-  }
-
-  function nomeLivre(base, jogadores) {
-    const usados = new Set(jogadores.map((j) => j.nome.toLowerCase()));
-    if (!usados.has(base.toLowerCase())) return base;
-    for (let n = 2; ; n++) if (!usados.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
-  }
+  const lerNome = () => window.Perfil.lerNome(eu, erroEntrada);
 
   // ---------- Entrada ----------
   async function criarSala() {
@@ -765,16 +664,7 @@
   }
 
   // ---------- Ligações ----------
-  $('#nome').value = localStorage.getItem('uno-nome') || '';
-  $('#nome').addEventListener('input', desenharPerfil);
-  $('#btn-foto').addEventListener('click', () => $('#input-foto').click());
-  $('#btn-escolher-foto').addEventListener('click', () => $('#input-foto').click());
-  $('#btn-remover-foto').addEventListener('click', removerFoto);
-  $('#input-foto').addEventListener('change', (e) => {
-    escolherFoto(e.target.files[0]);
-    e.target.value = ''; // permite escolher a mesma foto de novo
-  });
-  desenharPerfil();
+  window.Perfil.ligarEntrada(eu, erroEntrada);
   $('#nome').addEventListener('keydown', (e) => { if (e.key === 'Enter') criarSala(); });
   $('#codigo').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase(); });
   $('#codigo').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrarSala(); });

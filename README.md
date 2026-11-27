@@ -1,14 +1,19 @@
-# UNO
+# Sala de Jogos
 
-Jogo de cartas no navegador, online com amigos (salas com código) ou treinando contra bots.
+Plataforma de jogos no navegador para jogar com amigos (salas online com código). A tela inicial
+(`index.html`) deixa escolher o jogo:
 
-## Como jogar
+- **UNO** (`uno/`): jogo de cartas online ou treinando contra bots.
+- **Adedonha** (`adedonha/`): sorteia a letra, todo mundo preenche as categorias e alguém grita STOP.
 
-1. Abra o `index.html` no navegador.
-2. Digite seu nome.
-3. **Criar sala**: gera um código de 5 caracteres para passar aos amigos. O dono pode adicionar bots e inicia a partida (de 2 a 5 jogadores).
-4. **Entrar**: digite o código que recebeu.
-5. **Treinar sozinho**: partida local contra bots, sem internet.
+Nome e foto de perfil ficam salvos no navegador e valem para todos os jogos.
+
+## UNO
+
+1. Digite seu nome (e, se quiser, escolha uma foto de perfil).
+2. **Criar sala**: gera um código de 5 caracteres para passar aos amigos. O dono pode adicionar bots e inicia a partida (de 2 a 5 jogadores).
+3. **Entrar**: digite o código que recebeu.
+4. **Treinar sozinho**: partida local contra bots, sem internet.
 
 ### Regras
 
@@ -20,22 +25,42 @@ Jogo de cartas no navegador, online com amigos (salas com código) ou treinando 
 - Sem jogada, clique no monte para comprar.
 - Com 2 cartas na mão, clique em **UNO!** antes de jogar ou compre 2 de castigo.
 
+Durante a partida toca uma música de fundo baixinha (botão 🔊/🔇 na mesa).
+
+## Adedonha
+
+1. Crie uma sala (ou entre com o código) ou jogue sozinho para treinar.
+2. O dono escolhe as **categorias**, o número de **rodadas** e o **tempo** de cada rodada.
+3. A cada rodada uma **letra** é sorteada (sem K, Q, W, X, Y, Z e sem repetir na partida).
+4. Preencha uma palavra com a letra para cada categoria. Quem preencher tudo pode apertar **STOP!**, e a rodada acaba para todos (ou quando o tempo acabar).
+5. Na **revisão**, todo mundo vê as respostas e pode clicar em **✗** para contestar a dos outros. A resposta é anulada se a maioria dos outros jogadores contestar.
+
+Pontos: resposta só sua **10**, repetida **5** (sem diferenciar maiúsculas e acentos), em branco, com outra letra ou anulada **0**. Quem somar mais no fim vence.
+
 ## Como funciona o online
 
-As salas usam o **Supabase Realtime** (canais `uno-sala-CÓDIGO`), sem banco de dados.
-O navegador de quem cria a sala roda a partida (regras + bots) e transmite a mesa,
-e os convidados só enviam as jogadas.
+As salas usam o **Supabase Realtime** (canais `uno-sala-CÓDIGO` e `adedonha-sala-CÓDIGO`), sem banco de dados.
+O navegador de quem cria a sala roda a partida e transmite o estado; os convidados só enviam as jogadas.
 
-- Se um convidado sai no meio da partida, um bot assume as cartas dele.
+- No UNO, se um convidado sai no meio da partida, um bot assume as cartas dele. Na Adedonha, ele sai do placar.
 - Se o dono sai, a sala é encerrada para todos.
 
-A configuração do Supabase fica em `js/config.js`.
+A configuração do Supabase fica em `comum/config.js`.
 
 ## Estrutura
 
-- `index.html`: telas (entrada, sala de espera, mesa, escolha de cor, fim de jogo)
-- `style.css`: visual
-- `js/game.js`: regras da partida e jogadas dos bots
-- `js/motor.js`: roda a partida, controla os bots e gera a "foto" da mesa
-- `js/rede.js`: conexão das salas (Supabase Realtime)
-- `js/main.js`: telas, sala de espera e interface da mesa
+- `index.html`: tela inicial para escolher o jogo
+- `comum/`: o que todos os jogos usam
+  - `base.css`: visual básico (botões, formulários, sala de espera, fotos, modais)
+  - `config.js`, `rede.js`: conexão das salas (Supabase Realtime)
+  - `perfil.js`: nome e foto de perfil
+- `uno/`
+  - `index.html`, `style.css`: telas e visual da mesa
+  - `js/game.js`: regras da partida e jogadas dos bots
+  - `js/motor.js`: roda a partida, controla os bots e gera a "foto" da mesa
+  - `js/main.js`: telas, sala de espera e interface da mesa
+  - `audio/musica-fundo.webm`: música de fundo
+- `adedonha/`
+  - `index.html`, `style.css`: telas e visual
+  - `js/regras.js`: letras, STOP, votos e pontuação
+  - `js/main.js`: telas, sala de espera, rodada, revisão e placar

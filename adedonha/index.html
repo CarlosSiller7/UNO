@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adedonha · Sala de Jogos</title>
+  <link rel="stylesheet" href="../comum/base.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Tela 1: nome e escolha de sala -->
+  <section id="entrada" class="tela">
+    <h1 class="logo">Adedonha</h1>
+
+    <div class="cartao-form">
+      <div class="perfil">
+        <button id="btn-foto" class="avatar grande" type="button" title="Escolher foto de perfil"></button>
+        <div class="perfil-texto">
+          <span class="perfil-titulo">Foto de perfil</span>
+          <div class="perfil-acoes">
+            <button id="btn-escolher-foto" class="link" type="button">Escolher foto</button>
+            <button id="btn-remover-foto" class="link" type="button" hidden>Remover</button>
+          </div>
+        </div>
+        <input id="input-foto" type="file" accept="image/*" hidden>
+      </div>
+
+      <label for="nome">Seu nome</label>
+      <input id="nome" maxlength="16" placeholder="Como quer ser chamado?" autocomplete="nickname">
+
+      <button id="btn-criar" class="grande">Criar sala</button>
+
+      <div class="divisor"><span>ou entre em uma sala</span></div>
+
+      <div class="linha">
+        <input id="codigo" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false">
+        <button id="btn-entrar">Entrar</button>
+      </div>
+
+      <p id="erro-entrada" class="erro" role="alert"></p>
+
+      <button id="btn-treino" class="link">Jogar sozinho (treino)</button>
+    </div>
+
+    <a class="voltar-jogos" href="../">← Escolher outro jogo</a>
+
+    <details class="regras">
+      <summary>Como jogar</summary>
+      <ul>
+        <li>Uma <b>letra</b> é sorteada. Escreva uma palavra com essa letra para cada categoria.</li>
+        <li>Preencheu tudo? Aperte <b>STOP!</b> e a rodada acaba para todo mundo.</li>
+        <li>Na revisão, todos veem as respostas. Clique em <b>✗</b> para contestar uma resposta: ela é anulada se a maioria contestar.</li>
+        <li>Resposta só sua: <b>10 pontos</b>. Repetida: <b>5</b>. Em branco, com outra letra ou anulada: <b>0</b>.</li>
+        <li>Quem somar mais pontos no fim das rodadas vence.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- Tela 2: sala de espera -->
+  <section id="lobby" class="tela" hidden>
+    <div class="cartao-form">
+      <p id="lobby-rotulo" class="rotulo">Código da sala</p>
+      <div class="codigo-sala">
+        <span id="lobby-codigo"></span>
+        <button id="btn-copiar" class="secundario pequeno" title="Copiar código">Copiar</button>
+      </div>
+      <p id="lobby-dica" class="dica">Passe o código para seus amigos entrarem.</p>
+
+      <h3>Jogadores <span id="lobby-qtd"></span></h3>
+      <ul id="lobby-jogadores"></ul>
+
+      <h3>Categorias <span id="qtd-categorias" class="dica-inline"></span></h3>
+      <div id="categorias" class="categorias"></div>
+
+      <div class="config">
+        <label>Rodadas
+          <select id="cfg-rodadas">
+            <option value="3">3</option>
+            <option value="5" selected>5</option>
+            <option value="8">8</option>
+            <option value="10">10</option>
+          </select>
+        </label>
+        <label>Tempo por rodada
+          <select id="cfg-tempo">
+            <option value="60">1 minuto</option>
+            <option value="90" selected>1 min e 30 s</option>
+            <option value="120">2 minutos</option>
+            <option value="180">3 minutos</option>
+            <option value="0">Sem limite</option>
+          </select>
+        </label>
+      </div>
+
+      <button id="btn-iniciar" class="grande">Começar</button>
+      <p id="lobby-espera" class="dica">Aguardando o dono da sala começar…</p>
+
+      <button id="btn-sair-lobby" class="link">Sair da sala</button>
+    </div>
+  </section>
+
+  <!-- Tela 3: partida (rodada e revisão) -->
+  <main id="partida" hidden>
+    <div class="topo-partida">
+      <span id="partida-sala"></span>
+      <span id="partida-rodada"></span>
+      <button id="btn-sair-partida" class="link">Sair</button>
+    </div>
+
+    <div class="cabecalho">
+      <div class="letra-sorteada" id="letra"></div>
+      <div class="info-rodada">
+        <div id="relogio" class="relogio"></div>
+        <div id="situacao" class="situacao"></div>
+      </div>
+    </div>
+
+    <!-- Respondendo -->
+    <form id="formulario" class="formulario" autocomplete="off">
+      <div id="campos" class="campos"></div>
+      <button id="btn-stop" class="btn-stop" type="submit">STOP!</button>
+    </form>
+
+    <!-- Revisão -->
+    <section id="revisao" class="revisao" hidden>
+      <p id="dica-contestar" class="dica">Clique em <b>✗</b> para contestar uma resposta. Ela é anulada se a maioria contestar.</p>
+      <div id="tabela" class="tabela"></div>
+      <div id="placar-rodada" class="placar-rodada"></div>
+      <button id="btn-proxima" class="grande">Próxima rodada</button>
+      <p id="revisao-espera" class="dica">Aguardando o dono da sala continuar…</p>
+    </section>
+  </main>
+
+  <div id="fim" class="modal" hidden>
+    <div class="caixa">
+      <h2 id="fim-titulo"></h2>
+      <ol id="ranking" class="ranking"></ol>
+      <div class="opcoes">
+        <button id="btn-de-novo">Jogar de novo</button>
+        <button id="btn-sair-fim" class="secundario">Sair</button>
+      </div>
+      <p id="fim-espera" class="dica">Aguardando o dono da sala…</p>
+    </div>
+  </div>
+
+  <div id="carregando" class="modal" hidden>
+    <div class="caixa"><p id="carregando-texto">Conectando…</p></div>
+  </div>
+
+  <div id="aviso" class="aviso"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../comum/config.js"></script>
+  <script src="../comum/perfil.js"></script>
+  <script src="../comum/rede.js"></script>
+  <script src="js/regras.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

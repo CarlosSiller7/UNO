@@ -1,6 +1,6 @@
-// Conexão das salas pelo Supabase Realtime (broadcast + presence).
+// Conexão das salas online de todos os jogos, pelo Supabase Realtime (broadcast + presence).
 (function () {
-  const { SUPABASE_URL, SUPABASE_KEY } = window.UnoConfig;
+  const { SUPABASE_URL, SUPABASE_KEY } = window.SalasConfig;
   const EVENTOS = ['sala', 'entrar', 'recusado', 'estado', 'acao', 'encerrar'];
   const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let cliente = null;
@@ -18,9 +18,10 @@
   }
 
   // ao: { mensagem(evento, payload), presenca(ids) }
-  function conectar(codigo, eu, ao) {
+  // jogo: prefixo do canal, para salas de jogos diferentes nunca se misturarem ('uno', 'adedonha'...).
+  function conectar(codigo, eu, ao, jogo = 'uno') {
     const sb = obterCliente();
-    const canal = sb.channel(`uno-sala-${codigo}`, {
+    const canal = sb.channel(`${jogo}-sala-${codigo}`, {
       config: { broadcast: { self: false }, presence: { key: eu.id } },
     });
     for (const ev of EVENTOS) canal.on('broadcast', { event: ev }, ({ payload }) => ao.mensagem(ev, payload));
@@ -58,5 +59,5 @@
     });
   }
 
-  window.UnoRede = { conectar, gerarCodigo };
+  window.Salas = { conectar, gerarCodigo };
 })();

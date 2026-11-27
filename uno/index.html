@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UNO · Sala de Jogos</title>
+  <link rel="stylesheet" href="../comum/base.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Tela 1: nome e escolha de sala -->
+  <section id="entrada" class="tela">
+    <h1 class="logo">UNO</h1>
+
+    <div class="cartao-form">
+      <div class="perfil">
+        <button id="btn-foto" class="avatar grande" type="button" title="Escolher foto de perfil"></button>
+        <div class="perfil-texto">
+          <span class="perfil-titulo">Foto de perfil</span>
+          <div class="perfil-acoes">
+            <button id="btn-escolher-foto" class="link" type="button">Escolher foto</button>
+            <button id="btn-remover-foto" class="link" type="button" hidden>Remover</button>
+          </div>
+        </div>
+        <input id="input-foto" type="file" accept="image/*" hidden>
+      </div>
+
+      <label for="nome">Seu nome</label>
+      <input id="nome" maxlength="16" placeholder="Como quer ser chamado?" autocomplete="nickname">
+
+      <button id="btn-criar" class="grande">Criar sala</button>
+
+      <div class="divisor"><span>ou entre em uma sala</span></div>
+
+      <div class="linha">
+        <input id="codigo" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false">
+        <button id="btn-entrar">Entrar</button>
+      </div>
+
+      <p id="erro-entrada" class="erro" role="alert"></p>
+
+      <button id="btn-treino" class="link">Treinar sozinho contra bots</button>
+    </div>
+
+    <a class="voltar-jogos" href="../">← Escolher outro jogo</a>
+
+    <details class="regras">
+      <summary>Regras rápidas</summary>
+      <ul>
+        <li>Jogue uma carta da mesma <b>cor</b> ou do mesmo <b>número/símbolo</b> da mesa.</li>
+        <li><b>⊘ Pular</b>: o próximo perde a vez. <b>⇄ Inverter</b>: muda o sentido.</li>
+        <li><b>+2</b>: o próximo compra 2 e perde a vez. <b>✦ Coringa</b>: você escolhe a cor. <b>+4</b>: escolhe a cor e o próximo compra 4.</li>
+        <li><b>Acumular</b>: quem recebe um +2 pode cobrir com +2 de qualquer cor ou com +4. Um +4 é coberto por +4, ou por +2 da cor escolhida. Quem não cobrir pega tudo que acumulou e perde a vez.</li>
+        <li><b>Corte</b> (3+ jogadores): tem uma carta <b>idêntica</b> (mesma cor e mesmo número/símbolo) à que acabou de ser jogada? Jogue-a antes de quem está na vez, que perde a vez. A partida segue a partir de você. Coringas não cortam.</li>
+        <li><b>0</b>: quem joga um 0 pode ver as cartas de um jogador ou trocar de mão com ele.</li>
+        <li>Sem jogada? Clique no monte para comprar. Se a carta servir, pode jogá-la.</li>
+        <li>Ao ficar com 2 cartas, clique em <b>UNO!</b> antes de jogar, ou compra 2 de castigo.</li>
+        <li>Quem ficar sem cartas primeiro vence.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- Tela 2: sala de espera -->
+  <section id="lobby" class="tela" hidden>
+    <div class="cartao-form">
+      <p id="lobby-rotulo" class="rotulo">Código da sala</p>
+      <div class="codigo-sala">
+        <span id="lobby-codigo"></span>
+        <button id="btn-copiar" class="secundario pequeno" title="Copiar código">Copiar</button>
+      </div>
+      <p id="lobby-dica" class="dica">Passe o código para seus amigos entrarem.</p>
+
+      <h3>Jogadores <span id="lobby-qtd"></span></h3>
+      <ul id="lobby-jogadores"></ul>
+
+      <div id="lobby-dono" class="coluna">
+        <button id="btn-add-bot" class="secundario">+ Adicionar bot</button>
+        <button id="btn-iniciar" class="grande">Iniciar partida</button>
+      </div>
+      <p id="lobby-espera" class="dica">Aguardando o dono da sala começar…</p>
+
+      <button id="btn-sair-lobby" class="link">Sair da sala</button>
+    </div>
+  </section>
+
+  <!-- Tela 3: mesa -->
+  <main id="mesa" hidden>
+    <div class="topo-mesa">
+      <span id="mesa-sala"></span>
+      <div class="topo-acoes">
+        <button id="btn-som" class="link" type="button"></button>
+        <button id="btn-sair-mesa" class="link">Sair</button>
+      </div>
+    </div>
+
+    <div id="oponentes"></div>
+
+    <div id="centro">
+      <button id="monte" class="pilha" title="Comprar carta">
+        <div class="carta verso"></div>
+        <span id="qtd-monte" class="qtd"></span>
+      </button>
+      <div id="descarte" class="pilha"></div>
+      <div class="info">
+        <div id="cor-atual" class="indicador-cor"></div>
+        <div id="direcao" class="direcao" title="Sentido do jogo"></div>
+      </div>
+    </div>
+
+    <div id="anuncio" class="anuncio" aria-live="polite"></div>
+    <ul id="log"></ul>
+
+    <section id="area-jogador">
+      <div class="barra">
+        <span id="status"></span>
+        <span id="proximo" class="proximo" hidden></span>
+        <button id="btn-uno" class="btn-uno">UNO!</button>
+        <button id="btn-passar" class="secundario" hidden>Passar</button>
+        <button id="btn-sacar" class="btn-sacar" hidden>Pegar cartas</button>
+      </div>
+      <div id="mao"></div>
+    </section>
+  </main>
+
+  <div id="seletor-cor" class="modal" hidden>
+    <div class="caixa">
+      <h2>Escolha a cor</h2>
+      <div class="cores">
+        <button data-cor="vermelho" class="vermelho">Vermelho</button>
+        <button data-cor="amarelo" class="amarelo">Amarelo</button>
+        <button data-cor="verde" class="verde">Verde</button>
+        <button data-cor="azul" class="azul">Azul</button>
+      </div>
+      <button id="btn-cancelar-cor" class="secundario">Cancelar</button>
+    </div>
+  </div>
+
+  <div id="modal-zero" class="modal" hidden>
+    <div class="caixa">
+      <h2>Efeito do 0</h2>
+      <p class="dica">Escolha um jogador para ver as cartas dele ou trocar de mão com ele.</p>
+      <ul id="zero-alvos" class="zero-alvos"></ul>
+      <button id="btn-zero-nada" class="secundario">Não usar</button>
+    </div>
+  </div>
+
+  <div id="espiar" class="modal" hidden>
+    <div class="caixa">
+      <h2 id="espiar-titulo"></h2>
+      <div id="espiar-cartas" class="espiar-cartas"></div>
+      <button id="btn-espiar-fechar">Fechar</button>
+    </div>
+  </div>
+
+  <div id="fim" class="modal" hidden>
+    <div class="caixa">
+      <h2 id="fim-titulo"></h2>
+      <p id="fim-texto"></p>
+      <div class="opcoes">
+        <button id="btn-de-novo">Jogar de novo</button>
+        <button id="btn-sair-fim" class="secundario">Sair</button>
+      </div>
+      <p id="fim-espera" class="dica">Aguardando o dono da sala…</p>
+    </div>
+  </div>
+
+  <div id="carregando" class="modal" hidden>
+    <div class="caixa"><p id="carregando-texto">Conectando…</p></div>
+  </div>
+
+  <div id="aviso" class="aviso"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../comum/config.js"></script>
+  <script src="../comum/perfil.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/motor.js"></script>
+  <script src="../comum/rede.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
