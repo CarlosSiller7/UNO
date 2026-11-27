@@ -1,0 +1,543 @@
+// Telas (entrada, sala de espera, mesa) e ligação entre interface, motor e rede.
+//
+// Modos:
+//  - 'treino':  tudo local, sem internet.
+//  - 'dono':    quem criou a sala. Roda o Motor e transmite a mesa para os outros.
+//  - 'convidado': entrou numa sala. Só envia jogadas e desenha o que o dono manda.
+(function () {
+  const { NOME_COR, CORES } = window.UnoJogo;
+  const Motor = window.UnoMotor;
+  const { conectar, gerarCodigo } = window.UnoRede;
+
+  const MAX_JOGADORES = 5;
+  const NOMES_BOTS = ['Bia', 'Léo', 'Davi', 'Nina', 'Caio'];
+  const SIMBOLO = { pular: '⊘', inverter: '⇄', '+2': '+2', coringa: '✦', '+4': '+4' };
+  const ORDEM_COR = [...CORES, 'coringa'];
+
+  const $ = (s) => document.querySelector(s);
+
+  const novoId = () =>
+    (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+  // ---------- Estado ----------
+  const eu = { id: novoId(), nome: '' };
+  let modo = null;
+  let conexao = null;
+  let sala = null;        // { codigo, donoId, jogadores: [{id, nome, bot}], emJogo }
+  let motor = null;       // só no dono / treino
+  let visao = null;       // última foto da mesa
+  let vistos = new Set(); // ids que já apareceram na presença (para detectar quem saiu)
+  let timerEntrada = null;
+  let cartaCoringa = null;
+  let timerAviso = null;
+
+  // ---------- Utilidades de tela ----------
+  function mostrarTela(id) {
+    for (const t of ['#entrada', '#lobby', '#mesa']) $(t).hidden = t !== id;
+    if (id !== '#mesa') {
+      $('#fim').hidden = true;
+      $('#seletor-cor').hidden = true;
+      cartaCoringa = null;
+    }
+  }
+
+  function carregando(texto) {
+    $('#carregando').hidden = !texto;
+    if (texto) $('#carregando-texto').textContent = texto;
+  }
+
+  function avisar(msg) {
+    const el = $('#aviso');
+    el.textContent = msg;
+    el.classList.add('visivel');
+    clearTimeout(timerAviso);
+    timerAviso = setTimeout(() => el.classList.remove('visivel'), 2200);
+  }
+
+  function erroEntrada(msg) {
+    $('#erro-entrada').textContent = msg || '';
+  }
+
+  function lerNome() {
+    const nome = $('#nome').value.replace(/\s+/g, ' ').trim().slice(0, 16);
+    if (!nome) {
+      erroEntrada('Digite seu nome primeiro.');
+      $('#nome').focus();
+      return null;
+    }
+    localStorage.setItem('uno-nome', nome);
+    eu.nome = nome;
+    return nome;
+  }
+
+  function nomeLivre(base, jogadores) {
+    const usados = new Set(jogadores.map((j) => j.nome.toLowerCase()));
+    if (!usados.has(base.toLowerCase())) return base;
+    for (let n = 2; ; n++) if (!usados.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
+  }
+
+  // ---------- Entrada ----------
+  async function criarSala() {
+    erroEntrada();
+    if (!lerNome()) return;
+    const codigo = gerarCodigo();
+    carregando('Criando sala…');
+    try {
+      conexao = await conectar(codigo, eu, { mensagem: aoMensagemDono, presenca: aoPresencaDono });
+    } catch (e) {
+      carregando();
+      erroEntrada(e.message);
+      return;
+    }
+    carregando();
+    modo = 'dono';
+    vistos = new Set();
+    sala = { codigo, donoId: eu.id, jogadores: [{ id: eu.id, nome: eu.nome, bot: false }], emJogo: false };
+    publicarSala();
+    mostrarTela('#lobby');
+  }
+
+  async function entrarSala() {
+    erroEntrada();
+    if (!lerNome()) return;
+    const codigo = $('#codigo').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (codigo.length !== 5) {
+      erroEntrada('O código da sala tem 5 letras/números.');
+      $('#codigo').focus();
+      return;
+    }
+    carregando('Entrando na sala…');
+    try {
+      conexao = await conectar(codigo, eu, { mensagem: aoMensagemConvidado, presenca: aoPresencaConvidado });
+    } catch (e) {
+      carregando();
+      erroEntrada(e.message);
+      return;
+    }
+    modo = 'convidado';
+    sala = null;
+    vistos = new Set();
+    conexao.enviar('entrar', { id: eu.id, nome: eu.nome });
+    clearTimeout(timerEntrada);
+    timerEntrada = setTimeout(() => {
+      if (!sala) {
+        sairDeTudo();
+        erroEntrada(`Sala ${codigo} não encontrada.`);
+      }
+    }, 6000);
+  }
+
+  function treinar() {
+    erroEntrada();
+    if (!lerNome()) return;
+    modo = 'treino';
+    conexao = null;
+    sala = { codigo: null, donoId: eu.id, jogadores: [{ id: eu.id, nome: eu.nome, bot: false }], emJogo: false };
+    adicionarBot();
+    mostrarTela('#lobby');
+  }
+
+  function sairDeTudo() {
+    clearTimeout(timerEntrada);
+    if (motor) motor.parar();
+    if (conexao) {
+      if (modo === 'dono') conexao.enviar('encerrar', {});
+      conexao.sair();
+    }
+    conexao = null;
+    motor = null;
+    sala = null;
+    visao = null;
+    modo = null;
+    carregando();
+    mostrarTela('#entrada');
+  }
+
+  // ---------- Dono da sala ----------
+  const souDono = () => modo === 'dono' || modo === 'treino';
+
+  function publicarSala() {
+    if (conexao && modo === 'dono') conexao.enviar('sala', sala);
+    desenharLobby();
+  }
+
+  function adicionarBot() {
+    if (!souDono() || sala.emJogo || sala.jogadores.length >= MAX_JOGADORES) return;
+    const nomeBase = NOMES_BOTS.find((n) => !sala.jogadores.some((j) => j.nome === n)) || 'Bot';
+    sala.jogadores.push({ id: 'bot-' + novoId(), nome: nomeLivre(nomeBase, sala.jogadores), bot: true });
+    publicarSala();
+  }
+
+  function removerJogador(id) {
+    if (!souDono() || sala.emJogo) return;
+    sala.jogadores = sala.jogadores.filter((j) => j.id !== id);
+    publicarSala();
+  }
+
+  function iniciarPartida() {
+    if (!souDono() || sala.jogadores.length < 2) return;
+    sala.emJogo = true;
+    publicarSala();
+    motor = new Motor(sala.jogadores, (estado) => {
+      if (conexao) conexao.enviar('estado', estado);
+      receberEstado(estado);
+    });
+    motor.iniciar();
+  }
+
+  function voltarAoLobby() {
+    if (!souDono()) return;
+    if (motor) motor.parar();
+    motor = null;
+    visao = null;
+    // Quem saiu durante a partida e virou bot continua como bot na sala.
+    sala.jogadores = sala.jogadores.filter((j) => j.bot || j.id === eu.id || vistos.has(j.id));
+    sala.emJogo = false;
+    publicarSala();
+    mostrarTela('#lobby');
+  }
+
+  function aoMensagemDono(evento, dados) {
+    if (evento === 'entrar') {
+      const ja = sala.jogadores.find((j) => j.id === dados.id);
+      if (ja) {
+        publicarSala();
+        if (motor) conexao.enviar('estado', motor.estado());
+        return;
+      }
+      if (sala.emJogo) return conexao.enviar('recusado', { id: dados.id, motivo: 'A partida já começou nessa sala.' });
+      if (sala.jogadores.length >= MAX_JOGADORES) return conexao.enviar('recusado', { id: dados.id, motivo: 'A sala está cheia.' });
+      const nome = String(dados.nome || 'Jogador').slice(0, 16);
+      sala.jogadores.push({ id: dados.id, nome: nomeLivre(nome, sala.jogadores), bot: false });
+      vistos.add(dados.id);
+      publicarSala();
+      avisar(`${nome} entrou na sala.`);
+    } else if (evento === 'acao' && motor) {
+      motor.acao(dados.id, dados);
+    }
+  }
+
+  function aoPresencaDono(ids) {
+    if (!sala) return;
+    ids.forEach((id) => vistos.add(id));
+    const sairam = sala.jogadores.filter((j) => !j.bot && j.id !== eu.id && vistos.has(j.id) && !ids.includes(j.id));
+    if (!sairam.length) return;
+    for (const j of sairam) {
+      vistos.delete(j.id);
+      if (sala.emJogo && motor) {
+        j.bot = true;
+        motor.virarBot(j.id);
+      } else {
+        sala.jogadores = sala.jogadores.filter((x) => x.id !== j.id);
+        avisar(`${j.nome} saiu da sala.`);
+      }
+    }
+    publicarSala();
+  }
+
+  // ---------- Convidado ----------
+  function aoMensagemConvidado(evento, dados) {
+    if (evento === 'sala') {
+      if (!dados.jogadores.some((j) => j.id === eu.id)) {
+        if (sala) {
+          sairDeTudo();
+          avisar('Você foi removido da sala.');
+        }
+        return;
+      }
+      const primeiraVez = !sala;
+      sala = dados;
+      if (primeiraVez) {
+        clearTimeout(timerEntrada);
+        carregando();
+      }
+      if (!sala.emJogo) {
+        visao = null;
+        mostrarTela('#lobby');
+      }
+      desenharLobby();
+    } else if (evento === 'recusado' && dados.id === eu.id) {
+      sairDeTudo();
+      erroEntrada(dados.motivo);
+    } else if (evento === 'estado' && sala) {
+      receberEstado(dados);
+    } else if (evento === 'encerrar' && sala) {
+      sairDeTudo();
+      avisar('O dono encerrou a sala.');
+    }
+  }
+
+  function aoPresencaConvidado(ids) {
+    if (!sala) return;
+    if (ids.includes(sala.donoId)) {
+      vistos.add(sala.donoId);
+    } else if (vistos.has(sala.donoId)) {
+      sairDeTudo();
+      avisar('O dono saiu e a sala foi encerrada.');
+    }
+  }
+
+  // ---------- Sala de espera ----------
+  function desenharLobby() {
+    if (!sala) return;
+    const dono = souDono();
+    const online = modo !== 'treino';
+
+    $('#lobby-rotulo').hidden = !online;
+    $('#lobby-codigo').parentElement.hidden = !online;
+    $('#lobby-dica').hidden = !online || !dono;
+    $('#lobby-codigo').textContent = sala.codigo || '';
+    $('#lobby-qtd').textContent = `(${sala.jogadores.length}/${MAX_JOGADORES})`;
+
+    const lista = $('#lobby-jogadores');
+    lista.innerHTML = '';
+    for (const j of sala.jogadores) {
+      const li = document.createElement('li');
+      const nome = document.createElement('span');
+      nome.className = 'nome';
+      nome.textContent = j.nome;
+      li.appendChild(nome);
+      const selos = [];
+      if (j.id === sala.donoId) selos.push('dono');
+      if (j.id === eu.id) selos.push('você');
+      if (j.bot) selos.push('bot');
+      for (const s of selos) {
+        const b = document.createElement('span');
+        b.className = `selo selo-${s === 'você' ? 'voce' : s}`;
+        b.textContent = s;
+        li.appendChild(b);
+      }
+      if (dono && j.id !== eu.id && !sala.emJogo) {
+        const x = document.createElement('button');
+        x.className = 'remover';
+        x.title = j.bot ? 'Remover bot' : 'Remover jogador';
+        x.textContent = '×';
+        x.addEventListener('click', () => removerJogador(j.id));
+        li.appendChild(x);
+      }
+      lista.appendChild(li);
+    }
+
+    $('#lobby-dono').hidden = !dono;
+    $('#lobby-espera').hidden = dono;
+    $('#btn-add-bot').disabled = sala.jogadores.length >= MAX_JOGADORES;
+    $('#btn-iniciar').disabled = sala.jogadores.length < 2;
+    $('#btn-iniciar').textContent = sala.jogadores.length < 2 ? 'Precisa de pelo menos 2 jogadores' : 'Iniciar partida';
+    $('#btn-sair-lobby').textContent = modo === 'treino' ? 'Voltar' : 'Sair da sala';
+  }
+
+  // ---------- Mesa ----------
+  function podeJogar(v, carta) {
+    if (v.jaComprou && carta.id !== v.cartaCompradaId) return false;
+    return carta.cor === 'coringa' || carta.cor === v.corAtual || carta.valor === v.topo.valor;
+  }
+
+  function agir(acao) {
+    if (modo === 'convidado') conexao.enviar('acao', { ...acao, id: eu.id });
+    else if (motor) motor.acao(eu.id, acao);
+  }
+
+  function receberEstado(estado) {
+    visao = estado;
+    if ($('#mesa').hidden) mostrarTela('#mesa');
+    desenharMesa();
+  }
+
+  function criarCarta(carta) {
+    const el = document.createElement('div');
+    if (!carta) {
+      el.className = 'carta verso';
+      return el;
+    }
+    const s = SIMBOLO[carta.valor] ?? carta.valor;
+    el.className = `carta ${carta.cor}`;
+    el.innerHTML = `<span class="canto sup">${s}</span><span class="centro">${s}</span><span class="canto inf">${s}</span>`;
+    return el;
+  }
+
+  function ordenarMao(mao) {
+    const valor = (v) => (/^\d$/.test(v) ? Number(v) : { pular: 10, inverter: 11, '+2': 12, coringa: 13, '+4': 14 }[v]);
+    return [...mao].sort((a, b) => ORDEM_COR.indexOf(a.cor) - ORDEM_COR.indexOf(b.cor) || valor(a.valor) - valor(b.valor));
+  }
+
+  function desenharMesa() {
+    const v = visao;
+    if (!v) return;
+    const n = v.jogadores.length;
+    const euIdx = v.jogadores.findIndex((j) => j.id === eu.id);
+    const minha = v.jogadores[euIdx];
+    const terminou = v.vencedor !== null;
+    const minhaVez = v.vez === euIdx && !terminou;
+
+    $('#mesa-sala').textContent = sala && sala.codigo ? `Sala ${sala.codigo}` : 'Treino';
+
+    // Oponentes na ordem em que jogam depois de mim
+    const oponentes = $('#oponentes');
+    oponentes.innerHTML = '';
+    for (let k = 1; k < n; k++) {
+      const i = (euIdx + k) % n;
+      const j = v.jogadores[i];
+      const box = document.createElement('div');
+      box.className = 'oponente' + (v.vez === i && !terminou ? ' ativo' : '');
+      const nome = document.createElement('div');
+      nome.className = 'nome';
+      nome.textContent = j.nome;
+      if (j.mao.length === 1) {
+        const selo = document.createElement('span');
+        selo.className = 'selo-uno';
+        selo.textContent = 'UNO!';
+        nome.append(' ', selo);
+      }
+      const leque = document.createElement('div');
+      leque.className = 'leque';
+      for (let c = 0; c < Math.min(j.mao.length, 12); c++) leque.appendChild(criarCarta(null));
+      const cont = document.createElement('div');
+      cont.className = 'contagem';
+      cont.textContent = `${j.mao.length} ${j.mao.length === 1 ? 'carta' : 'cartas'}`;
+      box.append(nome, leque, cont);
+      oponentes.appendChild(box);
+    }
+
+    // Centro
+    const descarte = $('#descarte');
+    descarte.innerHTML = '';
+    descarte.appendChild(criarCarta(v.topo));
+    descarte.dataset.cor = v.corAtual;
+    const indicador = $('#cor-atual');
+    indicador.className = `indicador-cor ${v.corAtual}`;
+    indicador.textContent = NOME_COR[v.corAtual];
+    $('#direcao').textContent = v.direcao === 1 ? '↻' : '↺';
+    $('#qtd-monte').textContent = v.monte;
+    $('#monte').classList.toggle('clicavel', minhaVez && !v.jaComprou);
+
+    // Minha mão
+    const mao = $('#mao');
+    mao.innerHTML = '';
+    // Sem dicas: todas as cartas aparecem iguais, o jogador decide sozinho.
+    for (const carta of ordenarMao(minha.mao)) {
+      const el = criarCarta(carta);
+      el.addEventListener('click', () => clicarCarta(carta, el));
+      mao.appendChild(el);
+    }
+    $('#area-jogador').classList.toggle('ativo', minhaVez);
+
+    $('#btn-uno').disabled = !(minhaVez && minha.mao.length === 2 && !minha.disseUno);
+    $('#btn-uno').classList.toggle('gritado', minha.disseUno);
+    $('#btn-passar').hidden = !(minhaVez && v.jaComprou);
+    $('#status').textContent = terminou
+      ? ''
+      : minhaVez
+        ? v.jaComprou ? 'Jogue a carta comprada ou passe a vez.' : 'Sua vez!'
+        : `Vez de ${v.jogadores[v.vez].nome}…`;
+
+    const log = $('#log');
+    log.innerHTML = '';
+    for (const m of v.log) {
+      const li = document.createElement('li');
+      li.textContent = m;
+      log.appendChild(li);
+    }
+
+    if (terminou) mostrarFim(euIdx);
+    else $('#fim').hidden = true;
+  }
+
+  function mostrarFim(euIdx) {
+    const v = visao;
+    const venci = v.vencedor === euIdx;
+    $('#fim-titulo').textContent = venci ? '🎉 Você venceu!' : `${v.jogadores[v.vencedor].nome} venceu`;
+    $('#fim-texto').textContent = venci
+      ? 'Mandou bem! Quer mais uma?'
+      : `Você terminou com ${v.jogadores[euIdx].mao.length} carta(s) na mão.`;
+    $('#btn-de-novo').hidden = !souDono();
+    $('#fim-espera').hidden = souDono();
+    $('#fim').hidden = false;
+  }
+
+  // Jogada errada: a carta sobe em direção à mesa, treme e volta para a mão.
+  function devolverCarta(el) {
+    el.classList.remove('voltando');
+    void el.offsetWidth; // reinicia a animação se clicar de novo
+    el.classList.add('voltando');
+    el.addEventListener('animationend', () => el.classList.remove('voltando'), { once: true });
+  }
+
+  function clicarCarta(carta, el) {
+    const v = visao;
+    const euIdx = v.jogadores.findIndex((j) => j.id === eu.id);
+    if (v.vencedor !== null || cartaCoringa) return;
+    if (v.vez !== euIdx) {
+      avisar('Espere a sua vez.');
+      return;
+    }
+    if (!podeJogar(v, carta)) {
+      devolverCarta(el);
+      avisar(v.jaComprou ? 'Depois de comprar, só dá para jogar a carta comprada.' : 'Jogada inválida! A carta voltou para a mão.');
+      return;
+    }
+    if (carta.cor === 'coringa') {
+      cartaCoringa = carta;
+      $('#seletor-cor').hidden = false;
+      return;
+    }
+    agir({ tipo: 'jogar', cartaId: carta.id });
+  }
+
+  function escolherCor(cor) {
+    if (!cartaCoringa) return;
+    const carta = cartaCoringa;
+    cartaCoringa = null;
+    $('#seletor-cor').hidden = true;
+    agir({ tipo: 'jogar', cartaId: carta.id, cor });
+  }
+
+  function comprar() {
+    const v = visao;
+    const euIdx = v.jogadores.findIndex((j) => j.id === eu.id);
+    if (v.vencedor !== null || v.vez !== euIdx || v.jaComprou || cartaCoringa) return;
+    agir({ tipo: 'comprar' });
+  }
+
+  function confirmarSaida() {
+    if (modo === 'treino') return true;
+    return window.confirm(modo === 'dono' ? 'Sair vai encerrar a sala para todos. Sair mesmo?' : 'Sair da sala?');
+  }
+
+  // ---------- Ligações ----------
+  $('#nome').value = localStorage.getItem('uno-nome') || '';
+  $('#nome').addEventListener('keydown', (e) => { if (e.key === 'Enter') criarSala(); });
+  $('#codigo').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase(); });
+  $('#codigo').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrarSala(); });
+  $('#btn-criar').addEventListener('click', criarSala);
+  $('#btn-entrar').addEventListener('click', entrarSala);
+  $('#btn-treino').addEventListener('click', treinar);
+
+  $('#btn-copiar').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(sala.codigo);
+      avisar('Código copiado!');
+    } catch {
+      avisar(`Código: ${sala.codigo}`);
+    }
+  });
+  $('#btn-add-bot').addEventListener('click', adicionarBot);
+  $('#btn-iniciar').addEventListener('click', iniciarPartida);
+  $('#btn-sair-lobby').addEventListener('click', () => { if (confirmarSaida()) sairDeTudo(); });
+
+  document.querySelectorAll('[data-cor]').forEach((b) =>
+    b.addEventListener('click', () => escolherCor(b.dataset.cor)));
+  $('#btn-cancelar-cor').addEventListener('click', () => {
+    cartaCoringa = null;
+    $('#seletor-cor').hidden = true;
+  });
+  $('#monte').addEventListener('click', comprar);
+  $('#btn-uno').addEventListener('click', () => agir({ tipo: 'uno' }));
+  $('#btn-passar').addEventListener('click', () => agir({ tipo: 'passar' }));
+  $('#btn-de-novo').addEventListener('click', voltarAoLobby);
+  $('#btn-sair-fim').addEventListener('click', () => { if (confirmarSaida()) sairDeTudo(); });
+  $('#btn-sair-mesa').addEventListener('click', () => { if (confirmarSaida()) sairDeTudo(); });
+
+  window.addEventListener('beforeunload', () => {
+    if (conexao && modo === 'dono') conexao.enviar('encerrar', {});
+  });
+})();
