@@ -430,16 +430,91 @@
         ? v.jaComprou ? 'Jogue a carta comprada ou passe a vez.' : 'Sua vez!'
         : `Vez de ${v.jogadores[v.vez].nome}…`;
 
+    // Histórico (mais recente em cima) + anúncios grandes do que ainda não foi mostrado
     const log = $('#log');
     log.innerHTML = '';
-    for (const m of v.log) {
+    for (const ev of [...v.eventos].reverse().slice(0, 5)) {
       const li = document.createElement('li');
-      li.textContent = m;
+      li.textContent = textoEvento(ev, v);
       log.appendChild(li);
     }
+    anunciarNovos(v);
 
     if (terminou) mostrarFim(euIdx);
     else $('#fim').hidden = true;
+  }
+
+  // ---------- Anúncios ("Fulano pegou quatro cartas!") ----------
+  const EXTENSO = ['nenhuma', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'];
+  const IMPORTANTES = new Set(['inicio', 'pular', 'inverter', 'mais2', 'coringa', 'mais4', 'uno', 'esqueceuUno', 'venceu', 'saiu']);
+  let filaAnuncios = [];
+  let anunciando = false;
+  let ultimoSeq = 0;
+  let ultimoJogo = null;
+
+  function textoEvento(ev, v) {
+    const nome = (id) => {
+      if (id === eu.id) return 'Você';
+      const j = v.jogadores.find((x) => x.id === id);
+      return j ? j.nome : '?';
+    };
+    const cartas = (n) => `${EXTENSO[n] ?? n} ${n === 1 ? 'carta' : 'cartas'}`;
+    const a = nome(ev.ator);
+    const alvo = ev.alvo ? nome(ev.alvo) : '';
+    const cor = ev.cor ? NOME_COR[ev.cor] : '';
+    switch (ev.tipo) {
+      case 'inicio': return `${a} começa a partida!`;
+      case 'jogou': {
+        const nomeCarta = { pular: 'Pular', inverter: 'Inverter', coringa: 'Coringa' }[ev.carta.valor] || ev.carta.valor;
+        return `${a} jogou ${nomeCarta} ${cor}`;
+      }
+      case 'pular': return ev.alvo === eu.id ? `${a} pulou a sua vez!` : `${a} pulou a vez de ${alvo}!`;
+      case 'inverter': return ev.doisJogadores ? `${a} inverteu o jogo e joga de novo!` : `${a} inverteu o jogo!`;
+      case 'mais2': return `${a} jogou +2: ${alvo} pegou duas cartas e perdeu a vez!`;
+      case 'coringa': return `${a} jogou Coringa e escolheu ${cor}!`;
+      case 'mais4': return `${a} jogou +4 e escolheu ${cor}: ${alvo} pegou quatro cartas!`;
+      case 'uno': return `${a} gritou UNO!`;
+      case 'esqueceuUno': return `${a} esqueceu de gritar UNO e pegou ${cartas(ev.qtd)}!`;
+      case 'comprou': return ev.qtd ? `${a} pegou ${cartas(ev.qtd)}` : `${a} tentou comprar, mas o monte acabou`;
+      case 'passou': return `${a} passou a vez`;
+      case 'venceu': return a === 'Você' ? 'Você venceu a partida!' : `${a} venceu a partida!`;
+      case 'saiu': return `${ev.nome} saiu. Um bot assumiu as cartas.`;
+      case 'reembaralhou': return 'O monte acabou e foi reembaralhado';
+      default: return '';
+    }
+  }
+
+  function anunciarNovos(v) {
+    if (v.jogoId !== ultimoJogo) {
+      ultimoJogo = v.jogoId;
+      ultimoSeq = 0;
+      filaAnuncios = [];
+    }
+    for (const ev of v.eventos) {
+      if (ev.seq <= ultimoSeq) continue;
+      ultimoSeq = ev.seq;
+      if (ev.tipo === 'venceu') continue; // a tela de fim já mostra
+      filaAnuncios.push({ texto: textoEvento(ev, v), importante: IMPORTANTES.has(ev.tipo), cor: ev.cor || null });
+    }
+    if (!anunciando) proximoAnuncio();
+  }
+
+  function proximoAnuncio() {
+    const el = $('#anuncio');
+    const item = filaAnuncios.shift();
+    if (!item) {
+      anunciando = false;
+      el.classList.remove('visivel');
+      return;
+    }
+    anunciando = true;
+    el.textContent = item.texto;
+    el.className = 'anuncio' + (item.importante ? ' importante' : '') + (item.cor ? ` cor-${item.cor}` : '');
+    void el.offsetWidth; // reinicia a animação
+    el.classList.add('visivel');
+    // Com fila grande, os anúncios passam mais rápido para não atrasar o jogo.
+    const base = item.importante ? 1900 : 1200;
+    setTimeout(proximoAnuncio, filaAnuncios.length > 2 ? base / 2 : base);
   }
 
   function mostrarFim(euIdx) {

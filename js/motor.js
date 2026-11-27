@@ -2,22 +2,25 @@
 // Recebe ações de qualquer jogador pelo id, joga pelos bots e avisa a cada mudança.
 (function () {
   const { Partida, jogadaDoBot } = window.UnoJogo;
-  const ATRASO_BOT = 1000;
+  const ATRASO_BOT = 1500; // tempo para todo mundo ler o anúncio
   const ATRASO_PASSAR = 900;
 
   class Motor {
     constructor(jogadores, aoMudar) {
-      this.log = [];
+      this.eventos = [];
+      this.seq = 0;
+      this.jogoId = Math.random().toString(36).slice(2, 10);
       this.aoMudar = aoMudar;
       this.timer = null;
       this.parado = false;
       this.partida = new Partida(jogadores, (msg) => this.registrar(msg));
-      this.registrar(`Partida iniciada! ${this.partida.atual.nome} começa.`);
+      this.registrar({ tipo: 'inicio', ator: this.partida.atual.id });
     }
 
-    registrar(msg) {
-      this.log.unshift(msg);
-      this.log = this.log.slice(0, 6);
+    // Cada evento ganha um número em sequência; a tela mostra os que ainda não viu.
+    registrar(evento) {
+      this.eventos.push({ ...evento, seq: ++this.seq });
+      if (this.eventos.length > 15) this.eventos.shift();
     }
 
     iniciar() { this.mudou(); }
@@ -71,7 +74,7 @@
       const jog = this.partida.jogadores[j];
       if (jog.bot) return;
       jog.bot = true;
-      this.registrar(`${jog.nome} saiu. Um bot assumiu as cartas.`);
+      this.registrar({ tipo: 'saiu', ator: jog.id, nome: jog.nome });
       jog.nome += ' (bot)';
       this.mudou();
     }
@@ -113,7 +116,8 @@
         cartaCompradaId: p.cartaComprada ? p.cartaComprada.id : null,
         vencedor: p.vencedor,
         monte: p.monte.length,
-        log: this.log,
+        jogoId: this.jogoId,
+        eventos: this.eventos,
       };
     }
   }

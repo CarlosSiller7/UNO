@@ -89,7 +89,7 @@
       const topo = this.descarte.pop();
       this.monte = embaralhar(this.descarte);
       this.descarte = [topo];
-      this.registrar('O monte acabou e foi reembaralhado.');
+      this.registrar({ tipo: 'reembaralhou' });
     }
 
     comprar(j, qtd) {
@@ -109,7 +109,7 @@
       const p = this.jogadores[j];
       if (j !== this.vez || p.mao.length !== 2 || p.disseUno) return false;
       p.disseUno = true;
-      this.registrar(`${p.nome} gritou UNO!`);
+      this.registrar({ tipo: 'uno', ator: p.id });
       return true;
     }
 
@@ -125,21 +125,34 @@
       p.mao.splice(i, 1);
       this.descarte.push(carta);
       this.corAtual = carta.cor === 'coringa' ? corEscolhida : carta.cor;
-      this.registrar(`${p.nome} jogou ${descrever(carta, this.corAtual)}.`);
+      const cor = this.corAtual;
 
       if (!p.mao.length) {
         this.vencedor = j;
-        this.registrar(`${p.nome} venceu a partida!`);
+        this.registrar({ tipo: 'jogou', ator: p.id, carta, cor });
+        this.registrar({ tipo: 'venceu', ator: p.id });
         return true;
       }
+
+      // Um evento só por jogada, já dizendo o efeito (ex.: "Bia jogou +2: Léo pegou duas cartas").
+      const alvoIdx = this.indice(1);
+      const TIPO_EVENTO = { pular: 'pular', inverter: 'inverter', '+2': 'mais2', coringa: 'coringa', '+4': 'mais4' };
+      this.registrar({
+        tipo: TIPO_EVENTO[carta.valor] || 'jogou',
+        ator: p.id,
+        alvo: this.jogadores[alvoIdx].id,
+        carta,
+        cor,
+        doisJogadores: this.jogadores.length === 2,
+      });
+
       if (p.mao.length === 1 && !p.disseUno) {
         this.comprar(j, 2);
-        this.registrar(`${p.nome} esqueceu de gritar UNO e comprou 2.`);
+        this.registrar({ tipo: 'esqueceuUno', ator: p.id, qtd: 2 });
       }
 
       switch (carta.valor) {
         case 'pular':
-          this.registrar(`${this.jogadores[this.indice(1)].nome} perdeu a vez.`);
           this.avancar(2);
           break;
         case 'inverter':
@@ -152,10 +165,7 @@
           break;
         case '+2':
         case '+4': {
-          const alvo = this.indice(1);
-          const qtd = carta.valor === '+2' ? 2 : 4;
-          this.comprar(alvo, qtd);
-          this.registrar(`${this.jogadores[alvo].nome} comprou ${qtd} e perdeu a vez.`);
+          this.comprar(alvoIdx, carta.valor === '+2' ? 2 : 4);
           this.avancar(2);
           break;
         }
@@ -170,13 +180,13 @@
       const [carta] = this.comprar(j, 1);
       this.jaComprou = true;
       this.cartaComprada = carta || null;
-      this.registrar(`${this.jogadores[j].nome} comprou uma carta.`);
+      this.registrar({ tipo: 'comprou', ator: this.jogadores[j].id, qtd: carta ? 1 : 0 });
       return carta || null;
     }
 
     passar(j) {
       if (this.terminou || j !== this.vez || !this.jaComprou) return false;
-      this.registrar(`${this.jogadores[j].nome} passou a vez.`);
+      this.registrar({ tipo: 'passou', ator: this.jogadores[j].id });
       this.avancar(1);
       return true;
     }

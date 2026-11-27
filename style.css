@@ -347,6 +347,39 @@ button.link:hover { opacity: 1; transform: none; }
 }
 .aviso.visivel { opacity: 1; transform: translate(-50%, 0); }
 
+/* ---------- Anúncios no meio da mesa ---------- */
+.anuncio {
+  position: fixed;
+  left: 50%;
+  top: 30%;
+  transform: translate(-50%, -50%) scale(.8);
+  max-width: min(640px, 92vw);
+  padding: 12px 24px;
+  border-radius: 14px;
+  background: rgba(10, 14, 22, .88);
+  border: 3px solid rgba(255, 255, 255, .25);
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 15;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+  transition: opacity .2s, transform .2s;
+}
+.anuncio.visivel { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.anuncio.importante { font-size: 26px; padding: 16px 30px; border-color: var(--destaque); }
+.anuncio.importante.visivel { animation: estourar .35s ease-out; }
+.anuncio.cor-vermelho { border-color: var(--vermelho); }
+.anuncio.cor-amarelo { border-color: var(--amarelo); }
+.anuncio.cor-verde { border-color: var(--verde); }
+.anuncio.cor-azul { border-color: var(--azul); }
+@keyframes estourar {
+  0% { transform: translate(-50%, -50%) scale(.6); }
+  70% { transform: translate(-50%, -50%) scale(1.08); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+
 @keyframes pulsar { 50% { transform: scale(1.08); } }
 @keyframes cair { from { transform: scale(1.25) rotate(-8deg); opacity: 0; } }
 
