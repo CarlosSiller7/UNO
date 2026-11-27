@@ -178,6 +178,8 @@ button.link:hover { opacity: 1; transform: none; }
   padding: 14px;
 }
 .topo-mesa { display: flex; justify-content: space-between; align-items: center; font-size: 14px; opacity: .85; }
+.topo-acoes { display: flex; align-items: center; gap: 10px; }
+#btn-som { text-decoration: none; font-size: 18px; }
 
 #oponentes { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
 .oponente {

@@ -10,6 +10,7 @@
   const { conectar, gerarCodigo } = window.UnoRede;
 
   const MAX_JOGADORES = 5;
+  const VOLUME_MUSICA = 0.12; // música de fundo baixinha (0 a 1)
   const TAM_FOTO = 96;    // lado da foto de perfil, em px
   const MAX_FOTO = 40000; // tamanho máximo aceito da foto (caracteres do data URL)
   const NOMES_BOTS = ['Bia', 'Léo', 'Davi', 'Nina', 'Caio'];
@@ -123,6 +124,33 @@
     $('#btn-escolher-foto').textContent = eu.foto ? 'Trocar foto' : 'Escolher foto';
   }
 
+  // ---------- Música de fundo ----------
+  // Toca em loop só enquanto a partida está rolando. O botão 🔊/🔇 da mesa liga e desliga (fica salvo).
+  const musica = new Audio('audio/musica-fundo.webm');
+  musica.loop = true;
+  musica.volume = VOLUME_MUSICA;
+  musica.preload = 'auto';
+  let somLigado = true;
+  try { somLigado = localStorage.getItem('uno-som') !== 'desligado'; } catch { /* ignora */ }
+
+  function atualizarMusica() {
+    const tocar = somLigado && !$('#mesa').hidden && visao && visao.vencedor === null;
+    if (tocar && musica.paused) {
+      // O navegador pode bloquear o som até a pessoa clicar na página; tenta de novo no próximo clique.
+      musica.play().catch(() => {});
+    } else if (!tocar && !musica.paused) {
+      musica.pause();
+    }
+    $('#btn-som').textContent = somLigado ? '🔊' : '🔇';
+    $('#btn-som').title = somLigado ? 'Desligar música' : 'Ligar música';
+  }
+
+  function alternarSom() {
+    somLigado = !somLigado;
+    try { localStorage.setItem('uno-som', somLigado ? 'ligado' : 'desligado'); } catch { /* ignora */ }
+    atualizarMusica();
+  }
+
   // ---------- Utilidades de tela ----------
   function mostrarTela(id) {
     for (const t of ['#entrada', '#lobby', '#mesa']) $(t).hidden = t !== id;
@@ -133,6 +161,7 @@
       $('#espiar').hidden = true;
       cartaCoringa = null;
     }
+    atualizarMusica();
   }
 
   function carregando(texto) {
@@ -546,6 +575,7 @@
 
     if (terminou) mostrarFim(euIdx);
     else $('#fim').hidden = true;
+    atualizarMusica();
   }
 
   // ---------- Efeito do 0 ----------
@@ -779,6 +809,8 @@
   $('#btn-de-novo').addEventListener('click', voltarAoLobby);
   $('#btn-sair-fim').addEventListener('click', () => { if (confirmarSaida()) sairDeTudo(); });
   $('#btn-sair-mesa').addEventListener('click', () => { if (confirmarSaida()) sairDeTudo(); });
+  $('#btn-som').addEventListener('click', alternarSom);
+  document.addEventListener('pointerdown', atualizarMusica); // destrava o som bloqueado pelo navegador
 
   window.addEventListener('beforeunload', () => {
     if (conexao && modo === 'dono') conexao.enviar('encerrar', {});
