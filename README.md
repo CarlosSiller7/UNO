@@ -32,12 +32,13 @@ Durante a partida toca uma música de fundo baixinha (botão 🔊/🔇 na mesa).
 A sala funciona como a do UNO: de 2 a 5 jogadores, o dono adiciona bots, e quem sai no meio da partida vira bot.
 Também dá para **treinar sozinho contra bots**.
 
-1. O dono escolhe **10 temas**, o número de **rodadas** (linhas do papel) e o **tempo** de cada rodada.
+1. O dono escolhe **10 temas** e o número de **rodadas** (linhas do papel).
 2. Cada jogador tem um **papel**: a primeira linha tem os temas, a última coluna é o **Total**, e cada rodada é uma linha.
    Os papéis dos colegas aparecem virados de costas.
 3. Antes de cada linha, todos escolhem de **1 a 5 dedos** numa placa. A soma conta o alfabeto (com K, W e Y) e dá a letra: 5 = E, 11 = K, e depois do Z volta ao A.
 4. Escreva uma palavra com a letra para cada tema. O jogo confere se a palavra é mesmo do tema (verde vale, vermelho não vale).
-5. Quem preencher tudo pode apertar **STOP!**, e a linha acaba para todos (ou quando o tempo acabar).
+5. Todos preenchem ao mesmo tempo, sem relógio. O primeiro que completar tudo e apertar **STOP!** encerra a linha para todos.
+6. Aparece a **conferência** com as respostas de todos (verde = só um escreveu, amarelo = iguais, vermelho = não vale). Quando todos apertam **Próxima rodada**, começa a próxima linha.
 
 Pontos: resposta só sua **10**, igual à de um ou mais colegas **5** (sem diferenciar maiúsculas e acentos), em branco, com outra letra ou fora do tema **0**.
 Os pontos de cada linha vão para a coluna Total, e a próxima linha é liberada. Quem somar mais no fim vence.

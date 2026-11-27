@@ -130,7 +130,7 @@ button.link:hover { opacity: 1; transform: none; }
 .divisor { display: flex; align-items: center; gap: 10px; font-size: 13px; opacity: .7; }
 .divisor::before, .divisor::after { content: ''; flex: 1; height: 1px; background: rgba(255, 255, 255, .25); }
 .erro { color: #ff8a80; min-height: 1.2em; margin: 0; font-size: 14px; }
-.erro:empty { display: none; }
+p.erro:empty { display: none; }
 .rotulo { margin: 0; text-align: center; opacity: .75; font-size: 14px; }
 .codigo-sala { display: flex; justify-content: center; align-items: center; gap: 12px; }
 #lobby-codigo { font-size: 42px; font-weight: 800; letter-spacing: 8px; color: var(--destaque); }

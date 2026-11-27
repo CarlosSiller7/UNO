@@ -16,6 +16,7 @@
   const QTD_TEMAS = 10;
   const NOMES_BOTS = ['Bia', 'Léo', 'Davi', 'Nina', 'Caio'];
   const TEMPO_DEDOS = 20000;      // tempo para escolher os dedos
+  const BOT_STOP = [60000, 100000]; // sem relógio: um bot que completou tudo grita STOP nesse intervalo
   const TEMPO_REVELAR = 3800;     // contagem dos dedos até a letra
   const ESPERA_COLETA = 1500;     // depois do STOP, tempo para chegarem as últimas respostas
   const ATRASO_ENVIO = 700;       // respostas parciais vão para o dono enquanto a pessoa digita
@@ -37,13 +38,12 @@
   let timerEnvio = null;
   let timersFase = [];    // relógios do dono para a fase atual
   let faseAgendada = null;
-  let prazo = null;       // horário local em que o tempo da rodada acaba
   let papelDesenhado = null;
   let coletaEnviada = null;
   let revelacaoMostrada = null;
   let fimFechado = false;
 
-  const configPadrao = () => ({ temas: TEMAS_PADRAO.slice(), rodadas: 5, tempo: 90 });
+  const configPadrao = () => ({ temas: TEMAS_PADRAO.slice(), rodadas: 5 });
   const souDono = () => modo === 'dono' || modo === 'treino';
 
   // ---------- Utilidades ----------
@@ -206,12 +206,10 @@
         depois(TEMPO_REVELAR, () => jogo.comecarEscrita());
         break;
       case 'jogando': {
-        if (estado.restanteMs !== null) depois(estado.restanteMs, () => jogo.tempoEsgotado());
-        // Um bot que completou o papel grita STOP depois de um tempo.
+        // Não tem relógio: a rodada só acaba no STOP. Um bot que completou o papel também pode gritar.
         const bots = jogo.botsQuePodemStop();
         if (bots.length) {
-          const base = jogo.tempo ? jogo.tempo * 1000 : 75000;
-          const ms = base * (0.5 + Math.random() * 0.4);
+          const ms = BOT_STOP[0] + Math.random() * (BOT_STOP[1] - BOT_STOP[0]);
           const bot = bots[Math.floor(Math.random() * bots.length)];
           depois(ms, () => jogo.stop(bot));
         }
@@ -230,11 +228,6 @@
     publicarSala();
     jogo = new Jogo(sala.jogadores, sala.config);
     jogo.iniciarRodada();
-    transmitir();
-  }
-
-  function proximaRodada() {
-    if (!souDono() || !jogo || !jogo.proximaRodada()) return;
     transmitir();
   }
 
@@ -263,6 +256,9 @@
         break;
       case 'stop':
         if (jogo.stop(id, a.respostas)) transmitir();
+        break;
+      case 'pronto':
+        if (jogo.marcarPronto(id)) transmitir();
         break;
       default:
     }
@@ -412,9 +408,7 @@
     $('#qtd-temas').textContent = dono ? `(${cfg.temas.length}/${QTD_TEMAS} escolhidos)` : `(${cfg.temas.length})`;
 
     $('#cfg-rodadas').value = String(cfg.rodadas);
-    $('#cfg-tempo').value = String(cfg.tempo);
     $('#cfg-rodadas').disabled = !dono;
-    $('#cfg-tempo').disabled = !dono;
 
     $('#lobby-dono').hidden = !dono;
     $('#lobby-espera').hidden = dono;
@@ -438,7 +432,6 @@
   function mudarConfig() {
     if (!souDono() || sala.emJogo) return;
     sala.config.rodadas = Number($('#cfg-rodadas').value);
-    sala.config.tempo = Number($('#cfg-tempo').value);
     publicarSala();
   }
 
@@ -456,7 +449,6 @@
 
   function receberEstado(estado) {
     visao = estado;
-    prazo = estado.restanteMs !== null ? Date.now() + estado.restanteMs : null;
     if (estado.fase !== 'fim') fimFechado = false; // "Ver meu papel" fecha o placar final só até a próxima partida
     if ($('#partida').hidden) mostrarTela('#partida');
     desenharPartida();
@@ -486,7 +478,7 @@
     if (v.fase === 'dedos') situacao = 'Escolham os dedos para sortear a letra…';
     else if (v.fase === 'revelando') situacao = `A letra é ${v.letra}!`;
     else if (v.fase === 'jogando') situacao = 'Preencha a linha e aperte STOP!';
-    else if (v.fase === 'coletando') situacao = !v.stopPor ? 'Acabou o tempo!' : v.stopPor === eu.id ? 'Você gritou STOP!' : `STOP! de ${nomeDe(v.stopPor)}`;
+    else if (v.fase === 'coletando') situacao = v.stopPor === eu.id ? 'Você gritou STOP!' : `STOP! de ${nomeDe(v.stopPor)}`;
     else if (v.fase === 'resultado') situacao = 'Pontos da rodada somados!';
     else if (v.fase === 'fim') situacao = 'Fim de jogo!';
     $('#situacao').textContent = situacao;
@@ -504,7 +496,6 @@
 
     desenharDedos(v);
     desenharResultado(v);
-    atualizarRelogio();
 
     if (v.fase === 'fim' && !fimFechado) mostrarFim(v);
     else $('#fim').hidden = true;
@@ -660,23 +651,9 @@
   function marcarCampo(inp, letra) {
     const status = letra ? conferir(inp.dataset.tema, inp.value, letra) : 'vazia';
     inp.classList.toggle('ok', status === 'valida');
-    inp.classList.toggle('erro', status === 'letra' || status === 'tema');
+    inp.classList.toggle('invalida', status === 'letra' || status === 'tema');
     inp.title = { letra: `Precisa começar com ${letra}`, tema: `Não é de ${inp.dataset.tema}: não vale ponto`, valida: 'Vale!' }[status] || '';
   }
-
-  function atualizarRelogio() {
-    const el = $('#relogio');
-    const v = visao;
-    if (!v || v.fase !== 'jogando' || prazo === null) {
-      el.textContent = '';
-      el.classList.remove('acabando');
-      return;
-    }
-    const resta = Math.max(0, Math.ceil((prazo - Date.now()) / 1000));
-    el.textContent = `${Math.floor(resta / 60)}:${String(resta % 60).padStart(2, '0')}`;
-    el.classList.toggle('acabando', resta <= 10);
-  }
-  setInterval(atualizarRelogio, 250);
 
   function gritarStop() {
     if (!visao || visao.fase !== 'jogando') return;
@@ -760,8 +737,9 @@
     }, passo);
   }
 
-  // ---------- Resultado da rodada ----------
-  const DESCRICAO = { unica: 'só você', repetida: 'repetida', vazia: 'em branco', letra: 'outra letra', tema: 'não é do tema' };
+  // ---------- Conferência da rodada ----------
+  // Tabela com as respostas de todos: verde = só um escreveu (10), amarelo = iguais (5), vermelho = não vale, cinza = em branco.
+  const DESCRICAO = { unica: 'só você', repetida: 'igual', vazia: 'em branco', letra: 'outra letra', tema: 'não é do tema' };
 
   function desenharResultado(v) {
     const modal = $('#modal-resultado');
@@ -771,55 +749,63 @@
     }
     modal.hidden = false;
     const r = v.resultado;
-    $('#resultado-titulo').textContent = `Rodada ${r.rodada}: letra ${r.letra}`;
+    $('#resultado-titulo').textContent = `Rodada ${r.rodada} de ${v.totalRodadas}: letra ${r.letra}`;
+    $('#resultado-sub').textContent = r.stopPor ? `${nomeDe(r.stopPor)} gritou STOP!` : '';
 
-    const temas = $('#resultado-temas');
-    temas.innerHTML = '';
-    for (const t of v.temas) {
-      const bloco = document.createElement('div');
-      bloco.className = 'bloco-tema';
-      const h = document.createElement('h4');
-      h.textContent = t;
-      bloco.appendChild(h);
-      for (const j of v.jogadores) {
-        const d = r.detalhe[j.id] && r.detalhe[j.id][t];
-        if (!d) continue;
-        const linha = document.createElement('div');
-        linha.className = `resp ${d.status}`;
-        linha.title = `${j.nome}: ${DESCRICAO[d.status]}`;
-        const texto = document.createElement('span');
-        texto.className = 'texto';
-        texto.textContent = d.status === 'vazia' ? 'em branco' : d.texto;
-        const pts = document.createElement('span');
-        pts.className = 'pts' + (d.pontos ? '' : ' zero');
-        pts.textContent = d.pontos ? `+${d.pontos}` : '0';
-        linha.append(criarAvatar(j.nome, fotoDe(j.id)), texto, pts);
-        bloco.appendChild(linha);
-      }
-      temas.appendChild(bloco);
+    const tabela = $('#conferencia');
+    tabela.innerHTML = '';
+    const cab = document.createElement('tr');
+    for (const t of ['Jogador', ...v.temas, 'Rodada', 'Total']) {
+      const th = document.createElement('th');
+      th.textContent = t;
+      cab.appendChild(th);
     }
+    const thead = document.createElement('thead');
+    thead.appendChild(cab);
+    tabela.appendChild(thead);
 
-    const placar = $('#resultado-placar');
-    placar.innerHTML = '';
-    const ordem = [...v.jogadores].sort((a, b) => v.pontos[b.id] - v.pontos[a.id]);
+    // Eu primeiro, depois os outros na ordem da mesa.
+    const euIdx = v.jogadores.findIndex((j) => j.id === eu.id);
+    const ordem = v.jogadores.map((_, k) => v.jogadores[(euIdx + k) % v.jogadores.length]);
+    const tbody = document.createElement('tbody');
     for (const j of ordem) {
-      const item = document.createElement('div');
-      item.className = 'item';
-      const nome = document.createElement('span');
-      nome.textContent = nomeDe(j.id);
-      const mais = document.createElement('span');
-      mais.className = 'mais';
-      mais.textContent = `+${r.totais[j.id] || 0}`;
-      const total = document.createElement('span');
-      total.textContent = `= ${v.pontos[j.id] || 0}`;
-      item.append(criarAvatar(j.nome, fotoDe(j.id)), nome, mais, total);
-      placar.appendChild(item);
+      const tr = document.createElement('tr');
+      if (j.id === eu.id) tr.className = 'eu';
+      const nome = document.createElement('td');
+      nome.className = 'jogador';
+      nome.append(criarAvatar(j.nome, fotoDe(j.id)), nomeDe(j.id));
+      tr.appendChild(nome);
+      for (const t of v.temas) {
+        const d = (r.detalhe[j.id] || {})[t] || { texto: '', status: 'vazia', pontos: 0 };
+        const td = document.createElement('td');
+        td.className = `resp-c ${d.status}`;
+        td.title = DESCRICAO[d.status];
+        td.textContent = d.status === 'vazia' ? '—' : d.texto;
+        if (d.status !== 'vazia') {
+          const pts = document.createElement('small');
+          pts.textContent = d.pontos ? `+${d.pontos}` : (d.status === 'letra' ? 'outra letra' : 'não vale');
+          td.appendChild(pts);
+        }
+        tr.appendChild(td);
+      }
+      const rodada = document.createElement('td');
+      rodada.className = 'rodada';
+      rodada.textContent = `+${r.totais[j.id] || 0}`;
+      const total = document.createElement('td');
+      total.className = 'total';
+      total.textContent = v.pontos[j.id] || 0;
+      tr.append(rodada, total);
+      tbody.appendChild(tr);
     }
+    tabela.appendChild(tbody);
 
+    // Botão para todos: segue quando todo mundo apertar.
     const ultima = v.rodada >= v.totalRodadas;
-    $('#btn-proxima').hidden = !souDono();
+    const jaApertei = v.prontos.includes(eu.id);
+    const faltam = v.jogadores.filter((j) => !j.bot && !v.prontos.includes(j.id)).map((j) => nomeDe(j.id));
+    $('#btn-proxima').disabled = jaApertei;
     $('#btn-proxima').textContent = ultima ? 'Ver resultado final' : 'Próxima rodada';
-    $('#resultado-espera').hidden = souDono();
+    $('#resultado-espera').textContent = jaApertei && faltam.length ? `Aguardando: ${faltam.join(', ')}…` : '';
   }
 
   // ---------- Fim ----------
@@ -878,13 +864,12 @@
     }
   });
   $('#cfg-rodadas').addEventListener('change', mudarConfig);
-  $('#cfg-tempo').addEventListener('change', mudarConfig);
   $('#btn-add-bot').addEventListener('click', adicionarBot);
   $('#btn-iniciar').addEventListener('click', iniciarPartida);
   $('#btn-sair-lobby').addEventListener('click', () => { if (confirmarSaida()) sairDeTudo(); });
 
   $('#btn-stop').addEventListener('click', gritarStop);
-  $('#btn-proxima').addEventListener('click', proximaRodada);
+  $('#btn-proxima').addEventListener('click', () => agir({ tipo: 'pronto' }));
   $('#btn-de-novo').addEventListener('click', voltarAoLobby);
   $('#btn-ver-papel').addEventListener('click', () => { fimFechado = true; $('#fim').hidden = true; });
   $('#btn-sair-fim').addEventListener('click', () => { if (confirmarSaida()) sairDeTudo(); });

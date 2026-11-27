@@ -3,9 +3,9 @@
 // Cada rodada é uma linha do papel:
 //  1. 'dedos':     cada um escolhe de 1 a 5 dedos; a soma conta o alfabeto e dá a letra (5 = E).
 //  2. 'revelando': todos veem os dedos, a soma e a letra.
-//  3. 'jogando':   todos preenchem os temas com a letra; quem completar tudo pode gritar STOP.
+//  3. 'jogando':   todos preenchem ao mesmo tempo, sem relógio; o primeiro a completar tudo e gritar STOP encerra.
 //  4. 'coletando': chegam as últimas respostas.
-//  5. 'resultado': o jogo confere as respostas e soma os pontos da linha.
+//  5. 'resultado': todas as respostas aparecem conferidas; quando todos apertam "Próxima rodada", segue.
 (function () {
   const { normalizar, doTema, opcoes } = window.AdedonhaPalavras;
 
@@ -50,12 +50,12 @@
   }
 
   class Jogo {
-    // jogadores: [{ id, nome, bot }]   config: { temas, rodadas, tempo (segundos, 0 = sem limite) }
+    // jogadores: [{ id, nome, bot }]   config: { temas, rodadas }
     constructor(jogadores, config) {
       this.jogadores = jogadores.map((j) => ({ id: j.id, nome: j.nome, bot: !!j.bot }));
       this.temas = config.temas.slice();
       this.totalRodadas = config.rodadas;
-      this.tempo = config.tempo;
+      this.prontos = []; // quem já apertou "Próxima rodada" na conferência
       this.rodada = 0;
       this.fase = 'pronto';
       this.dedos = {};
@@ -63,7 +63,6 @@
       this.letra = null;
       this.respostas = {};
       this.stopPor = null;
-      this.fimDaRodada = null;
       this.pontos = Object.fromEntries(this.jogadores.map((j) => [j.id, 0]));
       this.linhas = Object.fromEntries(this.jogadores.map((j) => [j.id, []])); // o papel de cada um
       this.ultimoResultado = null;
@@ -83,7 +82,7 @@
       this.letra = null;
       this.respostas = {};
       this.stopPor = null;
-      this.fimDaRodada = null;
+      this.prontos = [];
       for (const j of this.jogadores) if (j.bot) this.dedos[j.id] = 1 + Math.floor(Math.random() * 5);
       this.revelarSeTodos();
       return true;
@@ -118,7 +117,6 @@
       this.fase = 'jogando';
       this.respostas = {};
       for (const j of this.jogadores) if (j.bot) this.respostas[j.id] = respostasDoBot(this.temas, this.letra);
-      this.fimDaRodada = this.tempo ? Date.now() + this.tempo * 1000 : null;
       return true;
     }
 
@@ -145,12 +143,6 @@
       if (!this.completo(limpas)) return false;
       this.respostas[id] = limpas;
       this.stopPor = id;
-      this.fase = 'coletando';
-      return true;
-    }
-
-    tempoEsgotado() {
-      if (this.fase !== 'jogando') return false;
       this.fase = 'coletando';
       return true;
     }
@@ -195,8 +187,26 @@
         this.linhas[j.id].push({ letra: this.letra, celulas: detalhe[j.id], total: totais[j.id] });
       }
       this.ultimoResultado = { rodada: this.rodada, letra: this.letra, detalhe, totais, stopPor: this.stopPor };
+      this.prontos = [];
       this.fase = 'resultado';
       return true;
+    }
+
+    // Cada um aperta "Próxima rodada" depois de conferir; quando todos (menos bots) apertam, segue.
+    marcarPronto(id) {
+      const j = this.jogador(id);
+      if (this.fase !== 'resultado' || !j || j.bot || this.prontos.includes(id)) return false;
+      this.prontos.push(id);
+      this.seguirSeTodosProntos();
+      return true;
+    }
+
+    faltamProntos() {
+      return this.jogadores.filter((j) => !j.bot && !this.prontos.includes(j.id)).map((j) => j.id);
+    }
+
+    seguirSeTodosProntos() {
+      if (this.fase === 'resultado' && !this.faltamProntos().length) this.proximaRodada();
     }
 
     proximaRodada() {
@@ -218,6 +228,7 @@
         this.dedos[id] = 1 + Math.floor(Math.random() * 5);
         this.revelarSeTodos();
       }
+      this.seguirSeTodosProntos();
       return true;
     }
 
@@ -229,8 +240,6 @@
         rodada: this.rodada,
         totalRodadas: this.totalRodadas,
         temas: this.temas,
-        tempo: this.tempo,
-        restanteMs: this.fase === 'jogando' && this.fimDaRodada ? Math.max(0, this.fimDaRodada - Date.now()) : null,
         jogadores: this.jogadores,
         dedos: escondeDedos ? {} : this.dedos,
         escolheram: Object.keys(this.dedos),
@@ -240,6 +249,7 @@
         pontos: this.pontos,
         linhas: this.linhas,
         resultado: this.fase === 'resultado' ? this.ultimoResultado : null,
+        prontos: this.prontos,
       };
     }
   }

@@ -49,7 +49,8 @@
       <ul>
         <li>Cada rodada é uma <b>linha</b> do papel. Antes dela, todos escolhem de <b>1 a 5 dedos</b>: a soma conta o alfabeto e dá a letra (5 = E, 11 = K…).</li>
         <li>Escreva uma palavra com a letra para cada tema. O jogo confere se a palavra é mesmo do tema: se não for, não vale.</li>
-        <li>Preencheu tudo? Aperte <b>STOP!</b> e a rodada acaba para todo mundo.</li>
+        <li>Todos preenchem ao mesmo tempo, sem relógio. O primeiro que completar tudo e apertar <b>STOP!</b> encerra a rodada para todo mundo.</li>
+        <li>Depois do STOP, as respostas de todos aparecem para conferir. Quando todos apertarem <b>Próxima rodada</b>, começa a próxima linha.</li>
         <li>Resposta só sua: <b>10 pontos</b>. Igual à de alguém: <b>5</b>. Em branco ou que não vale: <b>0</b>.</li>
         <li>Os pontos de cada linha vão para a coluna <b>Total</b>. Quem somar mais no fim vence.</li>
       </ul>
@@ -81,15 +82,6 @@
             <option value="10">10</option>
           </select>
         </label>
-        <label>Tempo por rodada
-          <select id="cfg-tempo">
-            <option value="60">1 minuto</option>
-            <option value="90" selected>1 min e 30 s</option>
-            <option value="120">2 minutos</option>
-            <option value="180">3 minutos</option>
-            <option value="0">Sem limite</option>
-          </select>
-        </label>
       </div>
 
       <div id="lobby-dono" class="coluna">
@@ -116,7 +108,6 @@
     <div class="cabecalho">
       <div class="letra-sorteada" id="letra">?</div>
       <div class="info-rodada">
-        <div id="relogio" class="relogio"></div>
         <div id="situacao" class="situacao"></div>
       </div>
     </div>
@@ -150,10 +141,18 @@
   <div id="modal-resultado" class="modal" hidden>
     <div class="caixa caixa-larga">
       <h2 id="resultado-titulo"></h2>
-      <div id="resultado-temas" class="resultado-temas"></div>
-      <div id="resultado-placar" class="placar-rodada"></div>
+      <p id="resultado-sub" class="dica"></p>
+      <div class="conferencia-area">
+        <table id="conferencia" class="conferencia"></table>
+      </div>
+      <p class="legenda">
+        <span class="chip unica">só um escreveu: 10</span>
+        <span class="chip repetida">iguais: 5</span>
+        <span class="chip invalida">não vale: 0</span>
+        <span class="chip vazia">em branco: 0</span>
+      </p>
       <button id="btn-proxima" class="grande">Próxima rodada</button>
-      <p id="resultado-espera" class="dica">Aguardando o dono da sala continuar…</p>
+      <p id="resultado-espera" class="dica"></p>
     </div>
   </div>
 
