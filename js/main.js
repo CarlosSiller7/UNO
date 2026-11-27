@@ -10,6 +10,8 @@
   const { conectar, gerarCodigo } = window.UnoRede;
 
   const MAX_JOGADORES = 5;
+  const TAM_FOTO = 96;    // lado da foto de perfil, em px
+  const MAX_FOTO = 40000; // tamanho máximo aceito da foto (caracteres do data URL)
   const NOMES_BOTS = ['Bia', 'Léo', 'Davi', 'Nina', 'Caio'];
   const SIMBOLO = { pular: '⊘', inverter: '⇄', '+2': '+2', coringa: '✦', '+4': '+4' };
   const ORDEM_COR = [...CORES, 'coringa'];
@@ -20,7 +22,7 @@
     (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
 
   // ---------- Estado ----------
-  const eu = { id: novoId(), nome: '' };
+  const eu = { id: novoId(), nome: '', foto: lerFotoSalva() };
   let modo = null;
   let conexao = null;
   let sala = null;        // { codigo, donoId, jogadores: [{id, nome, bot}], emJogo }
@@ -30,6 +32,96 @@
   let timerEntrada = null;
   let cartaCoringa = null;
   let timerAviso = null;
+
+  // ---------- Foto de perfil ----------
+  // Fica no localStorage e vai junto com o jogador na sala (não na foto da mesa, que é enviada a cada jogada).
+  function lerFotoSalva() {
+    try { return fotoValida(localStorage.getItem('uno-foto')); } catch { return null; }
+  }
+
+  function fotoValida(f) {
+    return typeof f === 'string' && f.startsWith('data:image/') && f.length <= MAX_FOTO ? f : null;
+  }
+
+  // Recorta o centro da imagem em quadrado e reduz para TAM_FOTO px (JPEG), para viajar leve pela sala.
+  function reduzirFoto(arquivo) {
+    return new Promise((resolver, rejeitar) => {
+      const url = URL.createObjectURL(arquivo);
+      const img = new Image();
+      img.onload = () => {
+        const lado = Math.min(img.naturalWidth, img.naturalHeight);
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = TAM_FOTO;
+        canvas.getContext('2d').drawImage(
+          img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, TAM_FOTO, TAM_FOTO);
+        URL.revokeObjectURL(url);
+        resolver(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        rejeitar(new Error('Não deu para abrir essa imagem.'));
+      };
+      img.src = url;
+    });
+  }
+
+  async function escolherFoto(arquivo) {
+    if (!arquivo) return;
+    try {
+      const foto = fotoValida(await reduzirFoto(arquivo));
+      if (!foto) throw new Error('Essa imagem não serve. Tente outra.');
+      eu.foto = foto;
+      try { localStorage.setItem('uno-foto', foto); } catch { /* sem armazenamento: vale só nesta visita */ }
+      erroEntrada();
+    } catch (e) {
+      erroEntrada(e.message);
+    }
+    desenharPerfil();
+  }
+
+  function removerFoto() {
+    eu.foto = null;
+    try { localStorage.removeItem('uno-foto'); } catch { /* ignora */ }
+    desenharPerfil();
+  }
+
+  // Quem não tem foto aparece com a inicial numa cor fixa pelo nome.
+  function corDoNome(nome) {
+    let h = 0;
+    for (const ch of nome || '?') h = (h * 31 + ch.charCodeAt(0)) % 360;
+    return `hsl(${h} 55% 42%)`;
+  }
+
+  function preencherAvatar(el, nome, foto) {
+    el.innerHTML = '';
+    el.style.setProperty('--fundo', corDoNome(nome));
+    if (foto) {
+      const img = document.createElement('img');
+      img.src = foto;
+      img.alt = '';
+      el.appendChild(img);
+    } else if (nome) {
+      el.textContent = nome.trim().charAt(0).toUpperCase();
+    }
+    return el;
+  }
+
+  function criarAvatar(nome, foto) {
+    const el = document.createElement('span');
+    el.className = 'avatar';
+    return preencherAvatar(el, nome, foto);
+  }
+
+  function fotoDe(id) {
+    const j = sala && sala.jogadores.find((x) => x.id === id);
+    return j ? j.foto || null : null;
+  }
+
+  function desenharPerfil() {
+    preencherAvatar($('#btn-foto'), $('#nome').value.trim(), eu.foto);
+    $('#btn-remover-foto').hidden = !eu.foto;
+    $('#btn-escolher-foto').textContent = eu.foto ? 'Trocar foto' : 'Escolher foto';
+  }
 
   // ---------- Utilidades de tela ----------
   function mostrarTela(id) {
@@ -94,7 +186,7 @@
     carregando();
     modo = 'dono';
     vistos = new Set();
-    sala = { codigo, donoId: eu.id, jogadores: [{ id: eu.id, nome: eu.nome, bot: false }], emJogo: false };
+    sala = { codigo, donoId: eu.id, jogadores: [{ id: eu.id, nome: eu.nome, bot: false, foto: eu.foto }], emJogo: false };
     publicarSala();
     mostrarTela('#lobby');
   }
@@ -119,7 +211,7 @@
     modo = 'convidado';
     sala = null;
     vistos = new Set();
-    conexao.enviar('entrar', { id: eu.id, nome: eu.nome });
+    conexao.enviar('entrar', { id: eu.id, nome: eu.nome, foto: eu.foto });
     clearTimeout(timerEntrada);
     timerEntrada = setTimeout(() => {
       if (!sala) {
@@ -134,7 +226,7 @@
     if (!lerNome()) return;
     modo = 'treino';
     conexao = null;
-    sala = { codigo: null, donoId: eu.id, jogadores: [{ id: eu.id, nome: eu.nome, bot: false }], emJogo: false };
+    sala = { codigo: null, donoId: eu.id, jogadores: [{ id: eu.id, nome: eu.nome, bot: false, foto: eu.foto }], emJogo: false };
     adicionarBot();
     mostrarTela('#lobby');
   }
@@ -210,7 +302,7 @@
       if (sala.emJogo) return conexao.enviar('recusado', { id: dados.id, motivo: 'A partida já começou nessa sala.' });
       if (sala.jogadores.length >= MAX_JOGADORES) return conexao.enviar('recusado', { id: dados.id, motivo: 'A sala está cheia.' });
       const nome = String(dados.nome || 'Jogador').slice(0, 16);
-      sala.jogadores.push({ id: dados.id, nome: nomeLivre(nome, sala.jogadores), bot: false });
+      sala.jogadores.push({ id: dados.id, nome: nomeLivre(nome, sala.jogadores), bot: false, foto: fotoValida(dados.foto) });
       vistos.add(dados.id);
       publicarSala();
       avisar(`${nome} entrou na sala.`);
@@ -298,7 +390,7 @@
       const nome = document.createElement('span');
       nome.className = 'nome';
       nome.textContent = j.nome;
-      li.appendChild(nome);
+      li.append(criarAvatar(j.nome, j.foto), nome);
       const selos = [];
       if (j.id === sala.donoId) selos.push('dono');
       if (j.id === eu.id) selos.push('você');
@@ -393,7 +485,7 @@
       const cont = document.createElement('div');
       cont.className = 'contagem';
       cont.textContent = `${j.mao.length} ${j.mao.length === 1 ? 'carta' : 'cartas'}`;
-      box.append(nome, leque, cont);
+      box.append(criarAvatar(j.nome, fotoDe(j.id)), nome, leque, cont);
       oponentes.appendChild(box);
     }
 
@@ -437,6 +529,10 @@
     else if (sacar) status = `+${v.acumulado} para você! Cubra com ${v.topo.valor === '+4' ? `+4 ou +2 ${NOME_COR[v.corAtual]}` : '+2 ou +4'}, ou pegue as cartas.`;
     else if (minhaVez) status = v.jaComprou ? 'Jogue a carta comprada ou passe a vez.' : 'Sua vez!';
     $('#status').textContent = status;
+    // Quem joga depois do jogador da vez, no sentido atual.
+    const prox = v.jogadores[(((v.vez + v.direcao) % n) + n) % n];
+    $('#proximo').hidden = terminou;
+    $('#proximo').textContent = `Próximo: ${prox.id === eu.id ? 'você' : prox.nome}`;
 
     // Histórico (mais recente em cima) + anúncios grandes do que ainda não foi mostrado
     const log = $('#log');
@@ -640,6 +736,15 @@
 
   // ---------- Ligações ----------
   $('#nome').value = localStorage.getItem('uno-nome') || '';
+  $('#nome').addEventListener('input', desenharPerfil);
+  $('#btn-foto').addEventListener('click', () => $('#input-foto').click());
+  $('#btn-escolher-foto').addEventListener('click', () => $('#input-foto').click());
+  $('#btn-remover-foto').addEventListener('click', removerFoto);
+  $('#input-foto').addEventListener('change', (e) => {
+    escolherFoto(e.target.files[0]);
+    e.target.value = ''; // permite escolher a mesma foto de novo
+  });
+  desenharPerfil();
   $('#nome').addEventListener('keydown', (e) => { if (e.key === 'Enter') criarSala(); });
   $('#codigo').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase(); });
   $('#codigo').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrarSala(); });

@@ -12,6 +12,18 @@
     <h1 class="logo">UNO</h1>
 
     <div class="cartao-form">
+      <div class="perfil">
+        <button id="btn-foto" class="avatar grande" type="button" title="Escolher foto de perfil"></button>
+        <div class="perfil-texto">
+          <span class="perfil-titulo">Foto de perfil</span>
+          <div class="perfil-acoes">
+            <button id="btn-escolher-foto" class="link" type="button">Escolher foto</button>
+            <button id="btn-remover-foto" class="link" type="button" hidden>Remover</button>
+          </div>
+        </div>
+        <input id="input-foto" type="file" accept="image/*" hidden>
+      </div>
+
       <label for="nome">Seu nome</label>
       <input id="nome" maxlength="16" placeholder="Como quer ser chamado?" autocomplete="nickname">
 
@@ -95,6 +107,7 @@
     <section id="area-jogador">
       <div class="barra">
         <span id="status"></span>
+        <span id="proximo" class="proximo" hidden></span>
         <button id="btn-uno" class="btn-uno">UNO!</button>
         <button id="btn-passar" class="secundario" hidden>Passar</button>
         <button id="btn-sacar" class="btn-sacar" hidden>Pegar cartas</button>
