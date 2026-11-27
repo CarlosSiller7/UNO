@@ -5,7 +5,7 @@
 //  - 'dono':    quem criou a sala. Roda o Motor e transmite a mesa para os outros.
 //  - 'convidado': entrou numa sala. Só envia jogadas e desenha o que o dono manda.
 (function () {
-  const { NOME_COR, CORES, cartaValida } = window.UnoJogo;
+  const { NOME_COR, CORES, cartaValida, corteValido } = window.UnoJogo;
   const Motor = window.UnoMotor;
   const { conectar, gerarCodigo } = window.UnoRede;
 
@@ -418,7 +418,8 @@
     }
     $('#area-jogador').classList.toggle('ativo', minhaVez);
 
-    $('#btn-uno').disabled = !(minhaVez && minha.mao.length === 2 && !minha.disseUno);
+    const possoCortar = minha.mao.some((c) => corteValido(c, v, euIdx));
+    $('#btn-uno').disabled = !((minhaVez || possoCortar) && minha.mao.length === 2 && !minha.disseUno);
     $('#btn-uno').classList.toggle('gritado', minha.disseUno);
     $('#btn-passar').hidden = !(minhaVez && v.jaComprou);
     const sacar = minhaVez && v.acumulado > 0;
@@ -449,7 +450,7 @@
 
   // ---------- Anúncios ("Fulano pegou quatro cartas!") ----------
   const EXTENSO = ['nenhuma', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'];
-  const IMPORTANTES = new Set(['inicio', 'pular', 'inverter', 'mais2', 'coringa', 'mais4', 'uno', 'esqueceuUno', 'venceu', 'saiu', 'sacou']);
+  const IMPORTANTES = new Set(['inicio', 'pular', 'inverter', 'mais2', 'coringa', 'mais4', 'uno', 'esqueceuUno', 'venceu', 'saiu', 'sacou', 'cortou']);
   let filaAnuncios = [];
   let anunciando = false;
   let ultimoSeq = 0;
@@ -465,18 +466,17 @@
     const a = nome(ev.ator);
     const alvo = ev.alvo ? nome(ev.alvo) : '';
     const cor = ev.cor ? NOME_COR[ev.cor] : '';
+    const nomeCarta = (c) => ({ pular: 'Pular', inverter: 'Inverter', coringa: 'Coringa' }[c.valor] || c.valor);
     switch (ev.tipo) {
       case 'inicio': return `${a} começa a partida!`;
-      case 'jogou': {
-        const nomeCarta = { pular: 'Pular', inverter: 'Inverter', coringa: 'Coringa' }[ev.carta.valor] || ev.carta.valor;
-        return `${a} jogou ${nomeCarta} ${cor}`;
-      }
+      case 'jogou': return `${a} jogou ${nomeCarta(ev.carta)} ${cor}`;
       case 'pular': return ev.alvo === eu.id ? `${a} pulou a sua vez!` : `${a} pulou a vez de ${alvo}!`;
       case 'inverter': return ev.doisJogadores ? `${a} inverteu o jogo e joga de novo!` : `${a} inverteu o jogo!`;
       case 'mais2': return `${a} jogou +2: ${alvo} cobre ou pega ${cartas(ev.acumulado)}!`;
       case 'coringa': return `${a} jogou Coringa e escolheu ${cor}!`;
       case 'mais4': return `${a} jogou +4 e escolheu ${cor}: ${alvo} cobre ou pega ${cartas(ev.acumulado)}!`;
       case 'sacou': return `${a} pegou ${cartas(ev.qtd)} e perdeu a vez!`;
+      case 'cortou': return `${a} cortou com ${nomeCarta(ev.carta)} ${cor}! ${alvo} perdeu a vez.`;
       case 'uno': return `${a} gritou UNO!`;
       case 'esqueceuUno': return `${a} esqueceu de gritar UNO e pegou ${cartas(ev.qtd)}!`;
       case 'comprou': return ev.qtd ? `${a} pegou ${cartas(ev.qtd)}` : `${a} tentou comprar, mas o monte acabou`;
@@ -546,7 +546,8 @@
     const euIdx = v.jogadores.findIndex((j) => j.id === eu.id);
     if (v.vencedor !== null || cartaCoringa) return;
     if (v.vez !== euIdx) {
-      avisar('Espere a sua vez.');
+      if (corteValido(carta, v, euIdx)) agir({ tipo: 'jogar', cartaId: carta.id }); // corte!
+      else avisar('Espere a sua vez.');
       return;
     }
     if (!podeJogar(v, carta)) {

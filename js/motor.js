@@ -1,9 +1,11 @@
 // Motor: roda a partida de verdade (no modo treino ou no navegador do dono da sala).
 // Recebe ações de qualquer jogador pelo id, joga pelos bots e avisa a cada mudança.
 (function () {
-  const { Partida, jogadaDoBot } = window.UnoJogo;
+  const { Partida, jogadaDoBot, corteValido } = window.UnoJogo;
   const ATRASO_BOT = 1500; // tempo para todo mundo ler o anúncio
   const ATRASO_PASSAR = 900;
+  const CHANCE_CORTE = 0.7; // bots às vezes não percebem que podiam cortar
+  const ATRASO_CORTE = [700, 1300]; // tempo de reação do bot, antes da jogada normal
 
   class Motor {
     constructor(jogadores, aoMudar) {
@@ -12,6 +14,7 @@
       this.jogoId = Math.random().toString(36).slice(2, 10);
       this.aoMudar = aoMudar;
       this.timer = null;
+      this.timersCorte = [];
       this.parado = false;
       this.partida = new Partida(jogadores, (msg) => this.registrar(msg));
       this.registrar({ tipo: 'inicio', ator: this.partida.atual.id });
@@ -28,6 +31,7 @@
     parar() {
       this.parado = true;
       clearTimeout(this.timer);
+      this.timersCorte.forEach(clearTimeout);
     }
 
     indiceDe(id) { return this.partida.jogadores.findIndex((j) => j.id === id); }
@@ -93,6 +97,32 @@
       this.aoMudar(this.estado());
       clearTimeout(this.timer);
       if (!p.terminou && p.atual.bot) this.timer = setTimeout(() => this.turnoBot(), ATRASO_BOT);
+      this.agendarCortes();
+    }
+
+    // Bots com carta idêntica à da mesa tentam cortar a vez de quem está jogando.
+    agendarCortes() {
+      const p = this.partida;
+      const chave = p.podeCortar && !p.terminou ? `${p.topo.id}:${p.descarte.length}` : null;
+      if (chave === this.chaveCorte) return; // mesma carta na mesa: mantém os cortes já agendados
+      this.chaveCorte = chave;
+      this.timersCorte.forEach(clearTimeout);
+      this.timersCorte = [];
+      if (!chave) return;
+      p.jogadores.forEach((jog, j) => {
+        if (!jog.bot || !p.temCorte(j) || Math.random() > CHANCE_CORTE) return;
+        const [min, max] = ATRASO_CORTE;
+        this.timersCorte.push(setTimeout(() => this.corteBot(j), min + Math.random() * (max - min)));
+      });
+    }
+
+    corteBot(j) {
+      const p = this.partida;
+      if (this.parado || p.terminou || !p.jogadores[j].bot) return;
+      const carta = p.jogadores[j].mao.find((c) => corteValido(c, p, j));
+      if (!carta) return; // alguém foi mais rápido
+      if (p.jogadores[j].mao.length === 2 && Math.random() < 0.85) p.dizerUno(j);
+      if (p.jogar(j, carta.id, null)) this.mudou();
     }
 
     turnoBot() {
@@ -125,6 +155,8 @@
         jaComprou: p.jaComprou,
         cartaCompradaId: p.cartaComprada ? p.cartaComprada.id : null,
         acumulado: p.acumulado,
+        podeCortar: p.podeCortar,
+        ultimo: p.ultimo,
         vencedor: p.vencedor,
         monte: p.monte.length,
         jogoId: this.jogoId,

@@ -51,6 +51,15 @@
     return carta.cor === 'coringa' || carta.cor === m.corAtual || carta.valor === m.topo.valor;
   }
 
+  // Corte: com 3+ jogadores, quem tem uma carta idêntica (mesma cor e mesmo valor) à que acabou
+  // de ser jogada pode jogá-la antes do jogador da vez, que perde a vez.
+  // m: { jogadores, vez, vencedor, topo, podeCortar, ultimo }   j: índice de quem quer cortar
+  function corteValido(carta, m, j) {
+    return m.jogadores.length >= 3 && m.podeCortar && m.vencedor === null
+      && j !== m.vez && j !== m.ultimo
+      && carta.cor !== 'coringa' && carta.cor === m.topo.cor && carta.valor === m.topo.valor;
+  }
+
   function descrever(carta, cor) {
     const nomeCor = NOME_COR[cor];
     switch (carta.valor) {
@@ -75,6 +84,8 @@
       this.jaComprou = false;
       this.cartaComprada = null;
       this.acumulado = 0; // cartas que o jogador da vez terá de pegar se não cobrir o +2/+4
+      this.podeCortar = false; // a última carta jogada ainda pode ser cortada?
+      this.ultimo = null;      // índice de quem jogou a última carta
       this.vencedor = null;
 
       for (let r = 0; r < 7; r++) for (const j of this.jogadores) j.mao.push(this.monte.pop());
@@ -126,20 +137,33 @@
       return compradas;
     }
 
+    temCorte(j) {
+      return this.jogadores[j].mao.some((c) => corteValido(c, this, j));
+    }
+
     dizerUno(j) {
       const p = this.jogadores[j];
-      if (j !== this.vez || p.mao.length !== 2 || p.disseUno) return false;
+      if ((j !== this.vez && !this.temCorte(j)) || p.mao.length !== 2 || p.disseUno) return false;
       p.disseUno = true;
       this.registrar({ tipo: 'uno', ator: p.id });
       return true;
     }
 
     jogar(j, cartaId, corEscolhida) {
-      if (this.terminou || j !== this.vez) return false;
+      if (this.terminou) return false;
       const p = this.jogadores[j];
       const i = p.mao.findIndex((c) => c.id === cartaId);
       if (i < 0) return false;
       const carta = p.mao[i];
+      const corte = j !== this.vez;
+      if (corte) {
+        if (!corteValido(carta, this, j)) return false;
+        // Corte: quem estava na vez perde a vez e a partida segue a partir de quem cortou.
+        this.registrar({ tipo: 'cortou', ator: p.id, alvo: this.atual.id, carta, cor: carta.cor });
+        this.vez = j;
+        this.jaComprou = false;
+        this.cartaComprada = null;
+      }
       if (!this.podeJogar(carta)) return false;
       if (carta.cor === 'coringa' && !CORES.includes(corEscolhida)) return false;
 
@@ -160,7 +184,8 @@
       // Um evento só por jogada, já dizendo o efeito (ex.: "Bia jogou +2: Léo deve pegar duas cartas").
       const alvoIdx = this.indice(1);
       const TIPO_EVENTO = { pular: 'pular', inverter: 'inverter', '+2': 'mais2', coringa: 'coringa', '+4': 'mais4' };
-      this.registrar({
+      // No corte com número, o anúncio do corte já diz qual carta foi jogada.
+      if (!corte || TIPO_EVENTO[carta.valor]) this.registrar({
         tipo: TIPO_EVENTO[carta.valor] || 'jogou',
         ator: p.id,
         alvo: this.jogadores[alvoIdx].id,
@@ -191,6 +216,8 @@
         default:
           this.avancar(1);
       }
+      this.podeCortar = true;
+      this.ultimo = j;
       return true;
     }
 
@@ -199,6 +226,7 @@
       if (this.terminou || j !== this.vez || !this.acumulado) return false;
       const qtd = this.acumulado;
       this.acumulado = 0;
+      this.podeCortar = false;
       const compradas = this.comprar(j, qtd);
       this.registrar({ tipo: 'sacou', ator: this.jogadores[j].id, qtd: compradas.length });
       this.avancar(1);
@@ -209,6 +237,7 @@
       if (this.terminou || j !== this.vez || this.jaComprou || this.acumulado) return null;
       const [carta] = this.comprar(j, 1);
       this.jaComprou = true;
+      this.podeCortar = false;
       this.cartaComprada = carta || null;
       this.registrar({ tipo: 'comprou', ator: this.jogadores[j].id, qtd: carta ? 1 : 0 });
       return carta || null;
@@ -217,6 +246,7 @@
     passar(j) {
       if (this.terminou || j !== this.vez || !this.jaComprou) return false;
       this.registrar({ tipo: 'passou', ator: this.jogadores[j].id });
+      this.podeCortar = false;
       this.avancar(1);
       return true;
     }
@@ -265,5 +295,5 @@
     return { carta, cor: carta.cor === 'coringa' ? corPreferida(mao, carta) : null };
   }
 
-  window.UnoJogo = { Partida, jogadaDoBot, cartaValida, CORES, NOME_COR, descrever };
+  window.UnoJogo = { Partida, jogadaDoBot, cartaValida, corteValido, CORES, NOME_COR, descrever };
 })();
