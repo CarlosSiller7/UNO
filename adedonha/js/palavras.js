@@ -1,0 +1,452 @@
+// Banco de palavras de cada tema da Adedonha.
+// Serve para conferir se a resposta é mesmo do tema e para os bots escolherem o que escrever.
+// As palavras mais comuns vêm primeiro em cada lista (os bots preferem as do começo).
+// Para aceitar mais respostas, é só acrescentar palavras separadas por vírgula.
+(function () {
+  const BANCO = {
+    'Nome': `
+      Ana, Antônio, Amanda, André, Alice, Arthur, Adriana, Alexandre, Aline, Alan, Alessandra, Augusto, Aurora, Afonso, Agnes, Alberto, Alícia, Anderson, Andreia, Ângela, Anita, Arnaldo, Átila, Ayla, Abel, Ada, Adão, Adélia, Aldo, Alfredo, Alma, Amélia, Anselmo, Aparecida, Armando, Augusta,
+      Bruno, Beatriz, Bernardo, Bianca, Bárbara, Breno, Bento, Benedito, Bruna, Beto, Bela, Benjamin, Brenda, Bia, Benício, Berenice, Bonifácio, Brígida,
+      Carlos, Camila, Cláudia, Caio, Carolina, Cecília, César, Cristina, Clara, Cauã, Cíntia, Cássio, Celso, Cleide, Cristiano, Catarina, Cauê, Célia, Cibele, Clarice, Cleber, Conceição, Cora, Cristiane,
+      Daniel, Daniela, Davi, Diego, Débora, Denise, Diana, Douglas, Diogo, Dalva, Danilo, Dário, Dora, Dulce, Dante, Denis, Dirce, Domingos, Dóris,
+      Eduardo, Elisa, Enzo, Emanuel, Érica, Elaine, Eliane, Edson, Ester, Eva, Emília, Everton, Elias, Elton, Emerson, Enrico, Estela, Eugênio, Eunice, Ezequiel, Edite, Elza,
+      Fernando, Fernanda, Felipe, Fabiana, Fábio, Francisco, Flávia, Flávio, Fátima, Fabrício, Felícia, Frederico, Filipe, Fausto, Fabíola, Flora, Francisca, Firmino,
+      Gabriel, Gabriela, Gustavo, Giovana, Guilherme, Gilberto, Graça, Gisele, Glória, Gael, Gerson, Gilson, Geraldo, Gina, Gláucia, Graziela, Gregório, Guido,
+      Henrique, Helena, Heitor, Hugo, Heloísa, Hélio, Hilda, Humberto, Haroldo, Hércules, Hebe, Horácio,
+      Isabela, Igor, Ivan, Ingrid, Isadora, Ícaro, Irene, Isaac, Ivone, Iara, Ilda, Inês, Iolanda, Isaías, Ítalo, Ivete, Isis,
+      João, José, Júlia, Juliana, Joana, Jorge, Jéssica, Jefferson, Joaquim, Jonas, Josefa, Juliano, Júlio, Jaqueline, Janaína, Jair, Jânio, Joel, Judite, Juvenal, Jade,
+      Karina, Kevin, Kátia, Kelly, Kauã, Kaique, Karen, Kléber, Kiara, Keila, Kenzo, Kamila, Kelvin,
+      Lucas, Luana, Laura, Leonardo, Luiz, Larissa, Letícia, Lorena, Lúcia, Luciana, Luan, Lívia, Lara, Lauro, Léo, Lia, Lídia, Lorenzo, Lourdes, Luíza, Lúcio, Leandro, Leila, Liliane,
+      Maria, Mariana, Marcos, Mateus, Miguel, Márcia, Marcelo, Mônica, Manuela, Marta, Milena, Murilo, Mário, Melissa, Moacir, Marina, Matilde, Maurício, Mel, Mirela, Moisés,
+      Natália, Nicolas, Nathan, Nina, Nelson, Noemi, Nair, Natan, Neide, Nícolas, Norma, Núbia, Neusa, Nilo, Nivaldo,
+      Otávio, Olívia, Oscar, Osvaldo, Olga, Odete, Orlando, Otto, Ofélia, Omar, Oliver,
+      Pedro, Paulo, Patrícia, Paula, Priscila, Pietro, Paola, Pâmela, Renan, Plínio, Péricles, Penélope, Pilar,
+      Quitéria, Quintino, Quirino,
+      Rafael, Rafaela, Ricardo, Rodrigo, Renata, Roberto, Rita, Rosa, Raquel, Rebeca, Renato, Rogério, Rui, Regina, Romeu, Rosana, Rúben, Ronaldo,
+      Sofia, Samuel, Sandra, Sérgio, Simone, Silvia, Sara, Sebastião, Sabrina, Saulo, Sônia, Suzana, Selma, Severino, Sílvio, Sueli,
+      Thiago, Tiago, Tatiana, Teresa, Tânia, Thaís, Tomás, Túlio, Thalita, Talita, Telma, Teodoro, Tobias, Tereza,
+      Ulisses, Úrsula, Ubirajara, Urias,
+      Vitor, Vitória, Vanessa, Vinícius, Valéria, Vera, Valter, Vicente, Virgínia, Viviane, Valentina, Vânia, Vilma, Valdir,
+      Wagner, Wesley, William, Wellington, Wanda, Willian, Washington, Wilson, Walter, Wanessa, Wendel,
+      Xavier, Ximena, Xuxa,
+      Yasmin, Yuri, Yara, Yago, Yolanda, Yan, Yohana,
+      Zélia, Zeca, Zuleica, Zacarias, Zenaide, Zilda, Zoe`,
+
+    'Animal': `
+      abelha, águia, anta, aranha, avestruz, arara, alce, antílope, andorinha, atum, ariranha, asno, anchova, anu,
+      baleia, boi, burro, borboleta, búfalo, besouro, bode, bem-te-vi, beija-flor, bacalhau, barata, bagre, bisão, bugio,
+      cachorro, cavalo, cobra, coelho, camelo, canguru, coruja, cabra, cervo, crocodilo, camarão, caranguejo, coala, cisne, capivara, cegonha, chimpanzé, cigarra, carneiro, cutia, codorna, corvo,
+      dromedário, dinossauro, doninha, dourado, dragão-de-komodo, diabo-da-tasmânia,
+      elefante, ema, esquilo, escorpião, enguia, estrela-do-mar, égua, escaravelho,
+      foca, formiga, flamingo, furão, falcão, faisão, frango,
+      gato, girafa, galinha, galo, gorila, gaivota, golfinho, gafanhoto, ganso, gavião, guaxinim, gambá, garça, girino, guepardo,
+      hipopótamo, hiena, hamster, harpia,
+      iguana, impala, inhambu, iaque, irara,
+      jacaré, javali, jabuti, joaninha, jumento, jaguatirica, jiboia, jaguar, jandaia, jararaca,
+      kiwi, krill,
+      leão, lobo, leopardo, lagarto, lontra, lula, lagosta, lhama, lebre, lince, louva-a-deus, lesma, libélula,
+      macaco, marimbondo, morcego, mosca, minhoca, mosquito, mico, mula, marreco, mamute, mariposa, merluza, mexilhão,
+      narval, naja, nandu,
+      onça, ovelha, orangotango, ornitorrinco, ostra, ouriço, orca, ocelote,
+      pato, peixe, porco, pássaro, papagaio, pinguim, pombo, panda, pantera, polvo, pavão, pernilongo, preguiça, perereca, piranha, periquito, pulga, puma, pica-pau, pintassilgo,
+      quati, quero-quero,
+      rato, rinoceronte, raposa, rã, rena, robalo, rouxinol,
+      sapo, serpente, sardinha, siri, sabiá, salmão, sagui, suricato, sucuri, salamandra, sanguessuga, saracura,
+      tigre, tartaruga, tubarão, tatu, tucano, touro, texugo, traça, truta, tamanduá, tilápia, tico-tico,
+      urso, urubu, urutu,
+      vaca, veado, vespa, vagalume, víbora,
+      zebra, zangão`,
+
+    'Cor': `
+      amarelo, azul, anil, âmbar, ameixa, areia, açafrão, azul-marinho, azul-celeste, ameixa,
+      branco, bege, bordô, bronze, berinjela,
+      cinza, castanho, creme, caramelo, coral, carmim, chumbo, chocolate, cobre, cereja, ciano, cáqui, cenoura,
+      dourado,
+      escarlate, esmeralda, ébano,
+      fúcsia, framboesa, ferrugem,
+      grafite, gelo, goiaba,
+      índigo,
+      jade,
+      laranja, lilás, lavanda, limão, lima,
+      marrom, magenta, mostarda, malva, marfim, musgo, mel,
+      nude, negro,
+      ocre, oliva, ouro,
+      preto, prata, pêssego, pérola, púrpura, palha,
+      roxo, rosa, rubi,
+      salmão, safira, sépia,
+      turquesa, terracota, tijolo,
+      uva,
+      verde, vermelho, violeta, vinho, verde-limão, verde-musgo`,
+
+    'Fruta': `
+      abacaxi, abacate, acerola, ameixa, amora, açaí, araçá, atemoia, abiu, ananás, avelã, amêndoa,
+      banana, bacuri, bergamota, buriti, butiá, bacaba,
+      caju, caqui, cereja, coco, carambola, cupuaçu, cajá, cacau, cambuci, castanha, cidra,
+      damasco, dendê, durião,
+      figo, framboesa, fruta-do-conde, fruta-pão,
+      goiaba, groselha, graviola, guaraná, gabiroba,
+      inga, ingá, imbu,
+      jabuticaba, jaca, jambo, jenipapo, jamelão, jatobá,
+      kiwi, kinkan,
+      laranja, limão, lima, lichia, lúcuma,
+      maçã, manga, mamão, melancia, melão, maracujá, morango, mexerica, mirtilo, mangaba, marmelo, murici, mangostão,
+      nectarina, nêspera, noni,
+      oiti, oliva,
+      pera, pêssego, pitanga, pitaia, pequi, pinha, ponkan, pupunha, physalis,
+      quina, quiuí,
+      romã,
+      sapoti, seriguela, siriguela, sapota,
+      tangerina, tâmara, tamarindo, toranja, tucumã,
+      umbu, uva, uvaia, uxi,
+      zimbro`,
+
+    'Comida': `
+      arroz, almôndega, acarajé, angu, abobrinha, alface, aipim, arroz-doce, abóbora, azeitona, alcatra,
+      bife, batata, bolo, brigadeiro, biscoito, baião-de-dois, bacalhau, bobó, beirute, bauru, bolinho, brócolis, beijinho, bisteca, berinjela,
+      carne, cuscuz, canjica, coxinha, churrasco, cachorro-quente, caldo, croquete, cocada, canja, camarão, cenoura, chuchu, couve, cuca, chocolate, curau,
+      doce, dobradinha, donut,
+      empada, esfiha, estrogonofe, escondidinho, espaguete, ervilha, empadão,
+      feijão, feijoada, farofa, frango, filé, fondue, fricassê, falafel, frango-assado,
+      galinhada, goiabada, gelatina, granola, gnocchi, guisado,
+      hambúrguer, homus,
+      inhame, iogurte,
+      jiló, jabá,
+      kibe, kafta,
+      lasanha, linguiça, lentilha, lombo, leite, legumes,
+      macarrão, mingau, moqueca, mandioca, milho, manjar, maionese, mousse, mortadela, misto-quente, mungunzá, maminha,
+      nhoque, nachos, nugget,
+      omelete, ovo,
+      pão, pizza, pastel, pudim, picanha, panqueca, paçoca, pamonha, purê, pipoca, polenta, pirão, peixe, pé-de-moleque, picolé,
+      queijo, quindim, quiche, quibe, quentão,
+      risoto, rabada, rapadura, ravióli, rocambole, rosca, rondelli,
+      salada, sushi, sopa, sanduíche, salsicha, sorvete, salgado, sarapatel, sagu, suflê, sequilho,
+      tapioca, torta, torrada, tutu, tropeiro, tomate, tainha, tempurá, taco,
+      uva-passa, urucum,
+      vatapá, vaca-atolada, vinagrete,
+      waffle,
+      xinxim, xis,
+      yakisoba,
+      zabaione`,
+
+    'Objeto': `
+      agulha, anel, armário, apito, abajur, avental, almofada, alicate, apontador, aspirador, antena, amplificador, arco,
+      bola, balde, bolsa, borracha, banco, bicicleta, boné, botão, bandeja, balança, baú, bacia, bule, bota, bengala, binóculo,
+      cadeira, caneta, copo, caderno, cama, colher, chave, cinto, celular, computador, cortina, cesta, cofre, controle, carteira, cabide, caneca, chinelo, colar, corda,
+      dado, disco, despertador, dedal, desodorante,
+      escova, espelho, estojo, escada, esponja, envelope, espada, estante, esmalte, extintor,
+      faca, fogão, ferro, funil, fita, flauta, frigideira, fósforo, fone, fivela, filtro,
+      garfo, garrafa, guarda-chuva, gaveta, geladeira, grampeador, gaiola, guitarra, globo, garrafão,
+      hidratante, hélice, harpa,
+      ímã, isqueiro, impressora, interruptor,
+      janela, jarra, joia, jornal, jogo, jaqueta,
+      lápis, livro, lâmpada, lanterna, lixeira, luva, leque, lençol, lupa, liquidificador, lousa,
+      mesa, mochila, martelo, mala, microfone, moeda, meia, mouse, maleta, mamadeira, máscara, mangueira,
+      notebook, navalha,
+      óculos, oculos, ventilador, organizador,
+      panela, prato, pente, papel, pincel, porta, prego, pá, parafuso, peneira, pilha, piano, pulseira, pião, pipa,
+      quadro, queijeira,
+      relógio, régua, rádio, rede, rolha, ralador, raquete, regador, remo,
+      sofá, sapato, sabonete, secador, sacola, saleiro, serrote, sino, sombrinha, sacolinha,
+      tesoura, travesseiro, telefone, televisão, tapete, toalha, tijolo, tampa, talher, tênis, termômetro, teclado,
+      urna, unha-postiça,
+      vaso, vassoura, vela, violão, ventilador, varal, vídeo-game,
+      xícara, xampu, xadrez,
+      zíper, zabumba`,
+
+    'Profissão': `
+      advogado, arquiteto, ator, atriz, agricultor, açougueiro, alfaiate, astronauta, administrador, assistente, analista, aeromoça, artesão, árbitro, atleta, auditor,
+      bombeiro, bancário, barbeiro, biólogo, babá, bailarina, bibliotecário, borracheiro, baterista, balconista,
+      cozinheiro, cantor, carteiro, contador, costureira, cabeleireiro, carpinteiro, caminhoneiro, cientista, chef, coreógrafo, corretor, caixa, cirurgião, comerciante,
+      dentista, designer, delegado, diretor, desenhista, detetive, digitador, diarista,
+      engenheiro, enfermeiro, eletricista, escritor, economista, estilista, encanador, editor, estudante, empresário, entregador,
+      farmacêutico, fotógrafo, fisioterapeuta, frentista, faxineira, florista, físico, fonoaudiólogo, feirante,
+      garçom, gerente, geógrafo, guarda, guia, gari, geólogo, governanta,
+      historiador, hoteleiro,
+      instrutor, intérprete, inspetor, ilustrador,
+      jornalista, juiz, jardineiro, joalheiro, jogador,
+      locutor, lixeiro, lavrador, leiloeiro, livreiro,
+      médico, motorista, mecânico, músico, marceneiro, manicure, modelo, motoboy, maquiador, maestro, marinheiro, mágico,ministro, matemático,
+      nutricionista, narrador,
+      oftalmologista, operário, ourives, oculista, orientador,
+      professor, pedreiro, piloto, policial, padeiro, pintor, psicólogo, programador, pescador, porteiro, publicitário, promotor, pediatra, poeta, palhaço, pianista, prefeito,
+      químico, quiroprata,
+      radialista, recepcionista, repórter, relojoeiro,
+      sapateiro, secretária, soldado, segurança, salva-vidas, sociólogo, surfista, sacerdote,
+      taxista, técnico, tradutor, telefonista, tenente, tatuador, torneiro,
+      urologista, urbanista,
+      vendedor, veterinário, vigia, vereador, vidraceiro, violinista,
+      web-designer,
+      xerife,
+      zelador, zootecnista, zagueiro`,
+
+    'Cidade/Estado/País': `
+      Acre, Alagoas, Amapá, Amazonas, Aracaju, Argentina, Alemanha, Angola, Austrália, Áustria, Argélia, Afeganistão, Amsterdã, Atenas, Anápolis, Americana, Araraquara, Arapiraca, Assis, Atibaia, Andorra, Armênia,
+      Bahia, Belém, Belo Horizonte, Brasília, Boa Vista, Brasil, Bolívia, Bélgica, Barcelona, Berlim, Buenos Aires, Bauru, Blumenau, Bogotá, Bangladesh, Bulgária, Barueri, Betim, Bragança, Bahamas,
+      Ceará, Curitiba, Cuiabá, Campo Grande, Campinas, Canadá, Chile, China, Colômbia, Cuba, Coreia, Croácia, Camarões, Cairo, Caracas, Contagem, Caxias do Sul, Cabo Frio, Campos, Caruaru, Cascavel, Chapecó, Criciúma, Copenhague, Catar,
+      Distrito Federal, Dinamarca, Dubai, Dublin, Divinópolis, Diadema, Dourados,
+      Espírito Santo, Espanha, Equador, Egito, Estados Unidos, Escócia, Eslováquia, Estônia, Etiópia, Edimburgo, Embu,
+      Florianópolis, Fortaleza, França, Finlândia, Filipinas, Feira de Santana, Franca, Florença, Fiji,
+      Goiás, Goiânia, Grécia, Guatemala, Gana, Guiana, Guarulhos, Guarujá, Genebra, Governador Valadares, Gramado, Granada,
+      Holanda, Haiti, Honduras, Hungria, Havana, Hong Kong, Helsinque,
+      Itália, Índia, Inglaterra, Irlanda, Islândia, Israel, Indonésia, Irã, Iraque, Itajaí, Ilhéus, Indaiatuba, Ipatinga, Istambul, Itu, Imperatriz,
+      Japão, João Pessoa, Joinville, Jamaica, Jordânia, Jundiaí, Juiz de Fora, Jerusalém, Jacareí, Jaraguá do Sul,
+      Kuwait, Kosovo, Kiribati, Kyoto, Kiev, Kingston,
+      Londrina, Lisboa, Londres, Lima, Líbano, Lituânia, Luxemburgo, Lages, Limeira, Los Angeles, Letônia, Líbia, Lençóis,
+      Minas Gerais, Maranhão, Mato Grosso, Mato Grosso do Sul, Macapá, Maceió, Manaus, México, Marrocos, Moçambique, Madri, Milão, Moscou, Maringá, Mossoró, Montes Claros, Miami, Mônaco, Mongólia, Malásia, Montevidéu,
+      Natal, Niterói, Nicarágua, Nigéria, Noruega, Nova Zelândia, Nepal, Nova York, Nova Iguaçu, Nápoles, Namíbia,
+      Osasco, Olinda, Ouro Preto, Omã, Oslo, Ottawa,
+      Pará, Paraíba, Paraná, Pernambuco, Piauí, Porto Alegre, Porto Velho, Palmas, Portugal, Peru, Paraguai, Polônia, Panamá, Paris, Praga, Pelotas, Petrópolis, Piracicaba, Paquistão, Porto Seguro, Praia Grande, Presidente Prudente, Paraty,
+      Quênia, Quito, Queimados,
+      Rio de Janeiro, Rio Grande do Norte, Rio Grande do Sul, Rondônia, Roraima, Recife, Rio Branco, Rússia, Romênia, Roma, Ribeirão Preto, Rio Claro, Ruanda,
+      Santa Catarina, São Paulo, Sergipe, Salvador, São Luís, Suécia, Suíça, Senegal, Sorocaba, Santos, Santo André, São Bernardo do Campo, Sobral, Sérvia, Síria, Singapura, Santiago, Seul, Sydney, Sumaré, São José dos Campos,
+      Tocantins, Teresina, Tailândia, Turquia, Tunísia, Taubaté, Tóquio, Toronto, Tatuí, Teresópolis, Toledo,
+      Uruguai, Ucrânia, Uberlândia, Uberaba, Uganda,
+      Venezuela, Vitória, Vietnã, Veneza, Viena, Varsóvia, Vancouver, Vinhedo, Volta Redonda, Valinhos, Votuporanga,
+      Washington, Wellington,
+      Xangai, Xique-Xique,
+      York, Yokohama,
+      Zâmbia, Zimbábue, Zurique`,
+
+    'Parte do corpo': `
+      antebraço, axila, abdômen, artéria, amígdala, articulação,
+      braço, boca, barriga, bochecha, bumbum, bíceps, baço, barba,
+      cabeça, cabelo, coração, costas, cotovelo, coxa, canela, cílio, cintura, clavícula, crânio, cérebro, calcanhar, coluna, córnea,
+      dedo, dente, dorso,
+      estômago, esôfago, espinha,
+      fígado, face, fêmur, falange, faringe,
+      garganta, gengiva, glúteo,
+      intestino, íris,
+      joelho,
+      lábio, língua, lombar, laringe,
+      mão, mama, mandíbula, músculo, mamilo, maxilar, medula, mindinho,
+      nariz, nuca, nádega, narina, nervo,
+      olho, orelha, ombro, osso, ouvido, omoplata, umbigo, órgão,
+      pé, perna, pescoço, peito, pele, pulso, pulmão, panturrilha, pálpebra, palma, pâncreas, pupila, punho,
+      queixo, quadril,
+      rosto, rim, rótula, retina,
+      sobrancelha, sangue, sola, seio,
+      testa, tornozelo, tórax, tronco, tendão, tímpano, tíbia, traqueia,
+      unha, umbigo, útero,
+      veia, ventre, virilha, vesícula,
+      zigomático`,
+
+    'Esporte': `
+      atletismo, automobilismo, arco e flecha, alpinismo, aikido,
+      basquete, beisebol, boxe, badminton, bocha, bodyboard, bobsled,
+      ciclismo, canoagem, capoeira, críquete, curling, corrida,
+      dardo, decatlo,
+      esgrima, esqui, escalada,
+      futebol, futsal, futevôlei, fórmula 1,
+      golfe, ginástica,
+      handebol, hipismo, hóquei,
+      iatismo,
+      judô, jiu-jítsu,
+      karatê, kart, kitesurf, kung fu,
+      luta livre, levantamento de peso,
+      maratona, motocross, mergulho, muay thai,
+      natação, nado sincronizado,
+      orientação,
+      polo, patinação, paraquedismo, pentatlo, pingue-pongue, pesca,
+      queimada,
+      rúgbi, remo, rapel,
+      surfe, skate, sumô, snowboard, saltos ornamentais,
+      tênis, taekwondo, tiro, triatlo, tênis de mesa,
+      ultramaratona,
+      vôlei, vela, vôlei de praia,
+      wrestling, windsurf, wakeboard,
+      xadrez,
+      yoga`,
+
+    'Marca': `
+      Adidas, Apple, Amazon, Americanas, Avon, Asics, Arno, Audi, Azul, Ambev, Antarctica, Aurora,
+      Brahma, Bradesco, Brastemp, Boticário, Bauducco, BMW, Burger King, Batavo, Bic, Bombril, Banco do Brasil,
+      Coca-Cola, Casas Bahia, Chevrolet, Colgate, Consul, Citroën, Caixa, Claro, Cacau Show, Carrefour, Canon, Crocs,
+      Dell, Danone, Disney, Dove, Doriana,
+      Electrolux, Elma Chips, Embraer, Eudora, Extra,
+      Fiat, Ford, Facebook, Faber-Castell, Fanta, Ferrari, Fila, Fini, Friboi,
+      Google, Garoto, Gol, Gucci, Guaraná Antarctica, Gillette,
+      Havaianas, Honda, Heineken, Hyundai, HP, Hering, Habib's,
+      Itaú, Instagram, Ipiranga, Ikea, Intel,
+      Johnson, Jeep, Juventus,
+      Kibon, Kopenhagen, Kia, Kodak, Kellogg's, KFC, Knorr,
+      Lacoste, LG, Lego, Lojas Renner, Levi's, Lenovo,
+      McDonald's, Magazine Luiza, Mercado Livre, Microsoft, Motorola, Melissa, Mitsubishi, Maggi, Mizuno, Mercedes, Mondial,
+      Nike, Nestlé, Natura, Nissan, Netflix, Nivea, Nubank, Nescau, Nokia,
+      Olympikus, Oi, O Boticário, Omo,
+      Pepsi, Petrobras, Puma, Peugeot, Panasonic, Philips, Perdigão, Pantene, Positivo,
+      Quaker, Qualy,
+      Renault, Riachuelo, Ray-Ban, Rexona, Red Bull, Ruffles,
+      Samsung, Sadia, Sony, Santander, Seara, Skol, Spotify, Starbucks, Subway, Seda, Shopee,
+      Toyota, Tramontina, Tim, Tang, Toddy, Twitter, Tesla, Tigre,
+      Uber, Ultrafarma, Under Armour, Unilever,
+      Vivo, Volkswagen, Vans, Visa, Valisère,
+      Walmart, Whirlpool, WhatsApp, Wickbold, Windows,
+      Xiaomi, Xbox,
+      Yamaha, Yakult, YouTube, Ypê,
+      Zara, Zaffari`,
+
+    'Time de futebol': `
+      Atlético Mineiro, Athletico Paranaense, Avaí, América Mineiro, Atlético Goianiense, ABC, Arsenal, Ajax, Atlético de Madrid, América,
+      Botafogo, Bahia, Bragantino, Barcelona, Bayern, Benfica, Boca Juniors, Brusque, Borussia,
+      Corinthians, Cruzeiro, Coritiba, Chapecoense, Ceará, CRB, Criciúma, Cuiabá, Chelsea, CSA,
+      Flamengo, Fluminense, Fortaleza, Figueirense, Ferroviária,
+      Grêmio, Goiás, Guarani, Galo,
+      Internacional, Inter de Milão, Ituano,
+      Juventude, Juventus, Joinville,
+      Liverpool,
+      Milan, Manchester United, Manchester City, Mirassol,
+      Náutico, Napoli,
+      Operário,
+      Palmeiras, Paysandu, Ponte Preta, Paraná, Porto, PSG,
+      Real Madrid, Remo, River Plate,
+      Santos, São Paulo, Sport, Santa Cruz,
+      Tottenham, Tombense,
+      Vasco, Vitória, Vila Nova,
+      Ypiranga`,
+
+    'Bebida': `
+      água, água de coco, achocolatado, aperol, absinto,
+      batida, bourbon,
+      café, cerveja, chá, chocolate quente, cachaça, caipirinha, champanhe, chimarrão, conhaque, capuccino, caldo de cana, cidra,
+      drink, daiquiri,
+      energético, espumante, expresso,
+      groselha, gin, guaraná,
+      hidromel,
+      iogurte, isotônico,
+      jurubeba,
+      kombucha, kefir,
+      leite, limonada, licor, laranjada,
+      milkshake, mate, martini, mojito,
+      néctar,
+      ponche, pinga,
+      quentão,
+      refrigerante, rum,
+      suco, saquê, sangria, smoothie, soda,
+      tequila, tereré, tônica,
+      uísque,
+      vinho, vodca, vitamina,
+      whisky,
+      xarope,
+      yakult`,
+
+    'Instrumento musical': `
+      acordeão, agogô, atabaque,
+      bateria, berimbau, baixo, banjo, bandolim, bumbo, bongô,
+      cavaquinho, clarinete, contrabaixo, cuíca, castanhola, cajón, chocalho, címbalo, corneta, cello,
+      didgeridoo,
+      escaleta,
+      flauta, fagote,
+      guitarra, gaita, gongo,
+      harpa, harmônica,
+      kazoo,
+      lira, alaúde,
+      marimba, maraca, matraca,
+      oboé, órgão, ocarina,
+      piano, pandeiro, prato,
+      reco-reco, rabeca,
+      saxofone, sanfona, sino, surdo, sintetizador,
+      trompete, trombone, tambor, triângulo, tamborim, teclado, tuba, timbal,
+      ukulele,
+      violão, violino, viola, violoncelo,
+      xilofone,
+      zabumba`,
+
+    'Flor/Planta': `
+      açucena, azaleia, amor-perfeito, antúrio, alecrim, arruda, avenca, alface, araucária, amarílis,
+      begônia, bromélia, bambu, babosa, buganvília, boldo, bonsai,
+      cravo, crisântemo, camélia, cacto, copo-de-leite, capim, cedro, coqueiro, comigo-ninguém-pode, cerejeira,
+      dália, dente-de-leão,
+      erva-doce, eucalipto, espada-de-são-jorge, estrelícia,
+      flor-de-lis, figueira, frésia, flamboyant,
+      girassol, gérbera, gardênia, gerânio, grama, goiabeira,
+      hortênsia, hibisco, hortelã,
+      ipê, íris, ixora,
+      jasmim, jacarandá, jabuticabeira,
+      lírio, lavanda, lótus, louro,
+      margarida, magnólia, manjericão, mandacaru, musgo, mangueira, manacá,
+      narciso, ninfeia,
+      orquídea, oliveira, orégano,
+      petúnia, palmeira, papoula, pinheiro, primavera, peônia,
+      quaresmeira,
+      rosa, rosmaninho,
+      samambaia, suculenta, salsinha,
+      tulipa, trevo,
+      urtiga,
+      violeta, vitória-régia,
+      zínia`,
+
+    'Carro': `
+      Argo, Amarok, Astra, Audi A3, Agile,
+      Brasília, Belina, BMW,
+      Celta, Corsa, Civic, Corolla, Cruze, Clio, Cronos, Compass, Captur, Camaro, Chevette, Creta,
+      Del Rey, Doblò, Duster,
+      Escort, EcoSport, Etios,
+      Fusca, Fox, Fiesta, Fit, Focus, Fiorino, Ferrari,
+      Gol, Golf, Gurgel,
+      HB20, Hilux, HR-V, Hornet,
+      Ka, Kombi, Kicks, Kwid,
+      Logan, Lancer, Livina,
+      Marea, Mobi, Monza, Montana, Mustang, Mégane,
+      Nivus,
+      Onix, Opala, Omega,
+      Palio, Passat, Polo, Prisma, Punto, Pajero, Parati, Pampa, Porsche,
+      Renegade,
+      Sandero, Saveiro, Siena, Strada, S10, Spin, Santana, Sentra, Stilo, Spacefox,
+      T-Cross, Toro, Tiguan, Tracker, Tempra, Tipo,
+      Uno,
+      Voyage, Virtus, Versa, Vectra,
+      Yaris,
+      Zafira`,
+
+    // Verbo: qualquer palavra que termine como verbo no infinitivo (-ar, -er, -ir, -or). Lista usada pelos bots.
+    'Verbo': `
+      amar, andar, abrir, acordar, almoçar, ajudar, aprender, beber, brincar, buscar, cantar, correr, comer, chorar, cozinhar, dançar, dormir, dizer, desenhar, estudar, escrever, entrar, falar, fazer, fugir, gostar, ganhar, gritar, ir, imaginar, jogar, jantar, juntar, ler, lavar, levar, morar, mandar, mexer, nadar, nascer, olhar, ouvir, pular, pensar, pintar, querer, quebrar, rir, rezar, sorrir, sair, saber, tocar, trabalhar, trazer, usar, unir, viver, ver, voar, xingar, zangar, zelar`,
+  };
+
+  const TEMAS = Object.keys(BANCO);
+
+  // Temas que já vêm marcados na sala de espera.
+  const TEMAS_PADRAO = ['Nome', 'Animal', 'Cor', 'Fruta', 'Comida', 'Objeto', 'Profissão', 'Cidade/Estado/País', 'Parte do corpo', 'Marca'];
+
+  function normalizar(texto) {
+    return String(texto || '')
+      .normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .toLowerCase().replace(/[-–]/g, ' ').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  }
+
+  // Listas já prontas para consulta rápida.
+  const LISTAS = {};
+  const CONJUNTOS = {};
+  for (const tema of TEMAS) {
+    const palavras = [...new Set(BANCO[tema].split(',').map((p) => p.trim()).filter(Boolean))];
+    LISTAS[tema] = palavras;
+    CONJUNTOS[tema] = new Set(palavras.map(normalizar));
+  }
+
+  // Aceita também o plural simples ("bananas", "limões", "papéis").
+  function variacoes(n) {
+    const v = [n];
+    if (n.endsWith('oes') || n.endsWith('aes')) v.push(n.slice(0, -3) + 'ao');
+    if (n.endsWith('es')) v.push(n.slice(0, -2));
+    if (n.endsWith('s')) v.push(n.slice(0, -1));
+    if (n.endsWith('is')) v.push(n.slice(0, -2) + 'l');
+    return v;
+  }
+
+  // A palavra é mesmo deste tema?
+  function doTema(tema, texto) {
+    const n = normalizar(texto);
+    if (!n) return false;
+    if (tema === 'Verbo') return /^[a-z]{2,}(ar|er|ir|or)$/.test(n) || CONJUNTOS[tema].has(n);
+    const conj = CONJUNTOS[tema];
+    return !!conj && variacoes(n).some((x) => conj.has(x));
+  }
+
+  // Palavras do tema que começam com a letra (para os bots).
+  function opcoes(tema, letra) {
+    const l = normalizar(letra);
+    return (LISTAS[tema] || []).filter((p) => normalizar(p).charAt(0) === l);
+  }
+
+  window.AdedonhaPalavras = { TEMAS, TEMAS_PADRAO, normalizar, doTema, opcoes };
+})();

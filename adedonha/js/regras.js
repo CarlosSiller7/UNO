@@ -1,81 +1,148 @@
 // Regras da Adedonha (sem nada de interface). Quem roda a partida é o navegador do dono da sala.
+//
+// Cada rodada é uma linha do papel:
+//  1. 'dedos':     cada um escolhe de 1 a 5 dedos; a soma conta o alfabeto e dá a letra (5 = E).
+//  2. 'revelando': todos veem os dedos, a soma e a letra.
+//  3. 'jogando':   todos preenchem os temas com a letra; quem completar tudo pode gritar STOP.
+//  4. 'coletando': chegam as últimas respostas.
+//  5. 'resultado': o jogo confere as respostas e soma os pontos da linha.
 (function () {
-  const CATEGORIAS_PADRAO = ['Nome', 'Animal', 'Cor', 'Fruta', 'Comida', 'Objeto', 'Profissão', 'Cidade/Estado/País'];
-  const CATEGORIAS_EXTRAS = [
-    'Marca', 'Filme/Série', 'Parte do corpo', 'Esporte', 'Famoso(a)', 'Carro', 'Time de futebol',
-    'Bebida', 'Cantor(a)/Banda', 'Flor/Planta', 'Instrumento musical', 'Novela', 'Minha sogra é…', 'Verbo',
-  ];
-  // Letras difíceis (K, Q, W, X, Y, Z) ficam de fora, como na brincadeira de papel.
-  const LETRAS = 'ABCDEFGHIJLMNOPRSTUV'.split('');
-  const TAM_RESPOSTA = 40;
+  const { normalizar, doTema, opcoes } = window.AdedonhaPalavras;
 
+  const ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''); // com K, W e Y
+  const TAM_RESPOSTA = 40;
   const PONTOS_UNICA = 10;
   const PONTOS_REPETIDA = 5;
+  const CHANCE_BOT_RESPONDER = 0.8; // bots às vezes deixam em branco
 
-  // "  Abacaxí " e "abacaxi" contam como a mesma resposta.
-  function normalizar(texto) {
-    return String(texto || '')
-      .normalize('NFD').replace(/[̀-ͯ]/g, '')
-      .toLowerCase().replace(/\s+/g, ' ').trim();
-  }
+  // Soma dos dedos → letra. Passou do Z, recomeça no A.
+  const letraDaSoma = (soma) => ALFABETO[(soma - 1) % ALFABETO.length];
 
   const comecaCom = (texto, letra) => normalizar(texto).charAt(0) === normalizar(letra);
 
-  function limparRespostas(respostas, categorias) {
+  // Situação de uma resposta: vazia, letra (começa com outra letra), tema (não é do tema) ou valida.
+  function conferir(tema, texto, letra) {
+    if (!normalizar(texto)) return 'vazia';
+    if (!comecaCom(texto, letra)) return 'letra';
+    if (!doTema(tema, texto)) return 'tema';
+    return 'valida';
+  }
+
+  function limparRespostas(respostas, temas) {
     const limpas = {};
-    for (const cat of categorias) {
-      const t = respostas && typeof respostas[cat] === 'string' ? respostas[cat] : '';
-      limpas[cat] = t.replace(/\s+/g, ' ').slice(0, TAM_RESPOSTA);
+    for (const t of temas) {
+      const v = respostas && typeof respostas[t] === 'string' ? respostas[t] : '';
+      limpas[t] = v.replace(/\s+/g, ' ').slice(0, TAM_RESPOSTA);
     }
     return limpas;
   }
 
+  // Bot escolhe palavras do banco, preferindo as mais comuns (assim às vezes repete com alguém).
+  function respostasDoBot(temas, letra) {
+    const r = {};
+    for (const t of temas) {
+      const lista = opcoes(t, letra);
+      r[t] = lista.length && Math.random() < CHANCE_BOT_RESPONDER
+        ? lista[Math.floor(Math.random() ** 1.5 * lista.length)]
+        : '';
+    }
+    return r;
+  }
+
   class Jogo {
-    // jogadores: [{ id, nome }]   config: { categorias, rodadas, tempo (segundos, 0 = sem limite) }
+    // jogadores: [{ id, nome, bot }]   config: { temas, rodadas, tempo (segundos, 0 = sem limite) }
     constructor(jogadores, config) {
-      this.jogadores = jogadores.map((j) => ({ id: j.id, nome: j.nome }));
-      this.categorias = config.categorias.slice();
+      this.jogadores = jogadores.map((j) => ({ id: j.id, nome: j.nome, bot: !!j.bot }));
+      this.temas = config.temas.slice();
       this.totalRodadas = config.rodadas;
       this.tempo = config.tempo;
       this.rodada = 0;
-      this.fase = 'pronto'; // pronto → jogando → coletando → revisao → (jogando...) → fim
+      this.fase = 'pronto';
+      this.dedos = {};
+      this.soma = null;
       this.letra = null;
-      this.letrasUsadas = [];
       this.respostas = {};
-      this.votos = {};
       this.stopPor = null;
+      this.fimDaRodada = null;
       this.pontos = Object.fromEntries(this.jogadores.map((j) => [j.id, 0]));
-      this.fimDaRodada = null; // horário (ms) em que o tempo acaba
+      this.linhas = Object.fromEntries(this.jogadores.map((j) => [j.id, []])); // o papel de cada um
+      this.ultimoResultado = null;
     }
 
-    temJogador(id) { return this.jogadores.some((j) => j.id === id); }
+    get terminou() { return this.fase === 'fim'; }
+    jogador(id) { return this.jogadores.find((j) => j.id === id); }
+    temJogador(id) { return !!this.jogador(id); }
 
+    // ---------- 1. Dedos ----------
     iniciarRodada() {
-      if (this.fase === 'fim' || this.rodada >= this.totalRodadas) return false;
-      const livres = LETRAS.filter((l) => !this.letrasUsadas.includes(l));
-      this.letra = livres[Math.floor(Math.random() * livres.length)];
-      this.letrasUsadas.push(this.letra);
+      if (this.rodada >= this.totalRodadas) return false;
       this.rodada++;
+      this.fase = 'dedos';
+      this.dedos = {};
+      this.soma = null;
+      this.letra = null;
+      this.respostas = {};
+      this.stopPor = null;
+      this.fimDaRodada = null;
+      for (const j of this.jogadores) if (j.bot) this.dedos[j.id] = 1 + Math.floor(Math.random() * 5);
+      this.revelarSeTodos();
+      return true;
+    }
+
+    escolherDedos(id, n) {
+      if (this.fase !== 'dedos' || !this.temJogador(id) || this.dedos[id]) return false;
+      if (!Number.isInteger(n) || n < 1 || n > 5) return false;
+      this.dedos[id] = n;
+      this.revelarSeTodos();
+      return true;
+    }
+
+    // Demorou demais para escolher: o jogo escolhe por quem faltou.
+    dedosEsgotado() {
+      if (this.fase !== 'dedos') return false;
+      for (const j of this.jogadores) if (!this.dedos[j.id]) this.dedos[j.id] = 1 + Math.floor(Math.random() * 5);
+      return this.revelarSeTodos();
+    }
+
+    revelarSeTodos() {
+      if (this.jogadores.some((j) => !this.dedos[j.id])) return false;
+      this.soma = this.jogadores.reduce((s, j) => s + this.dedos[j.id], 0);
+      this.letra = letraDaSoma(this.soma);
+      this.fase = 'revelando';
+      return true;
+    }
+
+    // ---------- 2. Escrita ----------
+    comecarEscrita() {
+      if (this.fase !== 'revelando') return false;
       this.fase = 'jogando';
       this.respostas = {};
-      this.votos = {};
-      this.stopPor = null;
+      for (const j of this.jogadores) if (j.bot) this.respostas[j.id] = respostasDoBot(this.temas, this.letra);
       this.fimDaRodada = this.tempo ? Date.now() + this.tempo * 1000 : null;
       return true;
     }
 
-    // Respostas parciais chegam enquanto a pessoa digita (e a final logo depois do STOP).
+    // Bots que preencheram tudo podem gritar STOP (o motor decide quando).
+    botsQuePodemStop() {
+      return this.jogadores.filter((j) => j.bot && this.completo(this.respostas[j.id])).map((j) => j.id);
+    }
+
+    completo(respostas) {
+      return !!respostas && this.temas.every((t) => (respostas[t] || '').trim());
+    }
+
     receberRespostas(id, respostas) {
-      if (!this.temJogador(id) || (this.fase !== 'jogando' && this.fase !== 'coletando')) return false;
-      this.respostas[id] = limparRespostas(respostas, this.categorias);
+      const j = this.jogador(id);
+      if (!j || j.bot || (this.fase !== 'jogando' && this.fase !== 'coletando')) return false;
+      this.respostas[id] = limparRespostas(respostas, this.temas);
       return true;
     }
 
-    // STOP só vale com todas as categorias preenchidas.
+    // STOP só vale com todos os temas preenchidos.
     stop(id, respostas) {
       if (this.fase !== 'jogando' || !this.temJogador(id)) return false;
-      const limpas = limparRespostas(respostas, this.categorias);
-      if (this.categorias.some((c) => !limpas[c].trim())) return false;
+      const limpas = this.jogador(id).bot ? this.respostas[id] : limparRespostas(respostas, this.temas);
+      if (!this.completo(limpas)) return false;
       this.respostas[id] = limpas;
       this.stopPor = id;
       this.fase = 'coletando';
@@ -88,57 +155,30 @@
       return true;
     }
 
-    // Depois do STOP, espera um instante pelas últimas respostas e abre a revisão.
-    fecharRodada() {
-      if (this.fase !== 'coletando') return false;
-      this.fase = 'revisao';
-      return true;
-    }
-
-    // Na revisão, cada um pode contestar respostas dos outros. Clicar de novo desfaz.
-    votar(id, alvo, cat) {
-      if (this.fase !== 'revisao' || id === alvo || !this.temJogador(id) || !this.temJogador(alvo)) return false;
-      if (!this.categorias.includes(cat)) return false;
-      const chave = `${alvo}|${cat}`;
-      const lista = this.votos[chave] || [];
-      this.votos[chave] = lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id];
-      return true;
-    }
-
-    // Resposta anulada quando a maioria dos outros jogadores contesta.
-    anulada(alvo, cat) {
-      const votos = (this.votos[`${alvo}|${cat}`] || []).filter((v) => this.temJogador(v) && v !== alvo).length;
-      const eleitores = this.jogadores.length - 1;
-      return eleitores > 0 && votos > eleitores / 2;
-    }
-
-    // Pontos da rodada: 10 resposta única, 5 repetida, 0 vazia/letra errada/anulada.
-    pontuacao() {
+    // ---------- 3. Resultado ----------
+    // 10 pontos para resposta só sua, 5 para repetida, 0 para vazia/outra letra/fora do tema.
+    pontuar() {
       const detalhe = {};
       const totais = {};
       for (const j of this.jogadores) {
         detalhe[j.id] = {};
         totais[j.id] = 0;
       }
-      for (const cat of this.categorias) {
-        const validas = {};
+      for (const tema of this.temas) {
+        const contagem = {};
         for (const j of this.jogadores) {
-          const texto = (this.respostas[j.id] || {})[cat] || '';
-          let status;
-          if (!texto.trim()) status = 'vazia';
-          else if (!comecaCom(texto, this.letra)) status = 'letra';
-          else if (this.anulada(j.id, cat)) status = 'anulada';
-          else status = 'valida';
-          detalhe[j.id][cat] = { texto, status, pontos: 0 };
+          const texto = (this.respostas[j.id] || {})[tema] || '';
+          const status = conferir(tema, texto, this.letra);
+          detalhe[j.id][tema] = { texto, status, pontos: 0 };
           if (status === 'valida') {
             const n = normalizar(texto);
-            validas[n] = (validas[n] || 0) + 1;
+            contagem[n] = (contagem[n] || 0) + 1;
           }
         }
         for (const j of this.jogadores) {
-          const d = detalhe[j.id][cat];
+          const d = detalhe[j.id][tema];
           if (d.status !== 'valida') continue;
-          const repetida = validas[normalizar(d.texto)] > 1;
+          const repetida = contagem[normalizar(d.texto)] > 1;
           d.status = repetida ? 'repetida' : 'unica';
           d.pontos = repetida ? PONTOS_REPETIDA : PONTOS_UNICA;
           totais[j.id] += d.pontos;
@@ -147,11 +187,20 @@
       return { detalhe, totais };
     }
 
-    // Soma os pontos da rodada e vai para a próxima (ou para o fim).
+    fecharRodada() {
+      if (this.fase !== 'coletando') return false;
+      const { detalhe, totais } = this.pontuar();
+      for (const j of this.jogadores) {
+        this.pontos[j.id] = (this.pontos[j.id] || 0) + totais[j.id];
+        this.linhas[j.id].push({ letra: this.letra, celulas: detalhe[j.id], total: totais[j.id] });
+      }
+      this.ultimoResultado = { rodada: this.rodada, letra: this.letra, detalhe, totais, stopPor: this.stopPor };
+      this.fase = 'resultado';
+      return true;
+    }
+
     proximaRodada() {
-      if (this.fase !== 'revisao') return false;
-      const { totais } = this.pontuacao();
-      for (const id in totais) this.pontos[id] = (this.pontos[id] || 0) + totais[id];
+      if (this.fase !== 'resultado') return false;
       if (this.rodada >= this.totalRodadas) {
         this.fase = 'fim';
         return true;
@@ -159,30 +208,41 @@
       return this.iniciarRodada();
     }
 
-    removerJogador(id) {
-      this.jogadores = this.jogadores.filter((j) => j.id !== id);
-      delete this.respostas[id];
+    // Quem sai no meio da partida vira bot (como no UNO).
+    virarBot(id) {
+      const j = this.jogador(id);
+      if (!j || j.bot) return false;
+      j.bot = true;
+      j.nome += ' (bot)';
+      if (this.fase === 'dedos' && !this.dedos[id]) {
+        this.dedos[id] = 1 + Math.floor(Math.random() * 5);
+        this.revelarSeTodos();
+      }
+      return true;
     }
 
-    // O que vai para a tela de todos. As respostas dos outros só aparecem na revisão.
+    // O que vai para a tela de todos. As respostas da linha atual só aparecem no resultado.
     estado() {
-      const revelar = this.fase === 'revisao' || this.fase === 'fim';
+      const escondeDedos = this.fase === 'dedos';
       return {
         fase: this.fase,
         rodada: this.rodada,
         totalRodadas: this.totalRodadas,
-        letra: this.letra,
-        categorias: this.categorias,
+        temas: this.temas,
         tempo: this.tempo,
-        restanteMs: this.fimDaRodada ? Math.max(0, this.fimDaRodada - Date.now()) : null,
-        stopPor: this.stopPor,
+        restanteMs: this.fase === 'jogando' && this.fimDaRodada ? Math.max(0, this.fimDaRodada - Date.now()) : null,
         jogadores: this.jogadores,
+        dedos: escondeDedos ? {} : this.dedos,
+        escolheram: Object.keys(this.dedos),
+        soma: this.soma,
+        letra: this.letra,
+        stopPor: this.stopPor,
         pontos: this.pontos,
-        votos: revelar ? this.votos : {},
-        pontuacao: this.fase === 'revisao' ? this.pontuacao() : null,
+        linhas: this.linhas,
+        resultado: this.fase === 'resultado' ? this.ultimoResultado : null,
       };
     }
   }
 
-  window.Adedonha = { Jogo, CATEGORIAS_PADRAO, CATEGORIAS_EXTRAS, LETRAS, normalizar, comecaCom, PONTOS_UNICA, PONTOS_REPETIDA };
+  window.Adedonha = { Jogo, ALFABETO, letraDaSoma, conferir, comecaCom, PONTOS_UNICA, PONTOS_REPETIDA };
 })();

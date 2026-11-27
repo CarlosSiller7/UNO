@@ -39,7 +39,7 @@
 
       <p id="erro-entrada" class="erro" role="alert"></p>
 
-      <button id="btn-treino" class="link">Jogar sozinho (treino)</button>
+      <button id="btn-treino" class="link">Treinar sozinho contra bots</button>
     </div>
 
     <a class="voltar-jogos" href="../">← Escolher outro jogo</a>
@@ -47,11 +47,11 @@
     <details class="regras">
       <summary>Como jogar</summary>
       <ul>
-        <li>Uma <b>letra</b> é sorteada. Escreva uma palavra com essa letra para cada categoria.</li>
+        <li>Cada rodada é uma <b>linha</b> do papel. Antes dela, todos escolhem de <b>1 a 5 dedos</b>: a soma conta o alfabeto e dá a letra (5 = E, 11 = K…).</li>
+        <li>Escreva uma palavra com a letra para cada tema. O jogo confere se a palavra é mesmo do tema: se não for, não vale.</li>
         <li>Preencheu tudo? Aperte <b>STOP!</b> e a rodada acaba para todo mundo.</li>
-        <li>Na revisão, todos veem as respostas. Clique em <b>✗</b> para contestar uma resposta: ela é anulada se a maioria contestar.</li>
-        <li>Resposta só sua: <b>10 pontos</b>. Repetida: <b>5</b>. Em branco, com outra letra ou anulada: <b>0</b>.</li>
-        <li>Quem somar mais pontos no fim das rodadas vence.</li>
+        <li>Resposta só sua: <b>10 pontos</b>. Igual à de alguém: <b>5</b>. Em branco ou que não vale: <b>0</b>.</li>
+        <li>Os pontos de cada linha vão para a coluna <b>Total</b>. Quem somar mais no fim vence.</li>
       </ul>
     </details>
   </section>
@@ -69,11 +69,11 @@
       <h3>Jogadores <span id="lobby-qtd"></span></h3>
       <ul id="lobby-jogadores"></ul>
 
-      <h3>Categorias <span id="qtd-categorias" class="dica-inline"></span></h3>
-      <div id="categorias" class="categorias"></div>
+      <h3>Temas <span id="qtd-temas" class="dica-inline"></span></h3>
+      <div id="temas" class="temas"></div>
 
       <div class="config">
-        <label>Rodadas
+        <label>Rodadas (linhas do papel)
           <select id="cfg-rodadas">
             <option value="3">3</option>
             <option value="5" selected>5</option>
@@ -92,14 +92,17 @@
         </label>
       </div>
 
-      <button id="btn-iniciar" class="grande">Começar</button>
+      <div id="lobby-dono" class="coluna">
+        <button id="btn-add-bot" class="secundario">+ Adicionar bot</button>
+        <button id="btn-iniciar" class="grande">Iniciar partida</button>
+      </div>
       <p id="lobby-espera" class="dica">Aguardando o dono da sala começar…</p>
 
       <button id="btn-sair-lobby" class="link">Sair da sala</button>
     </div>
   </section>
 
-  <!-- Tela 3: partida (rodada e revisão) -->
+  <!-- Tela 3: partida -->
   <main id="partida" hidden>
     <div class="topo-partida">
       <span id="partida-sala"></span>
@@ -107,29 +110,52 @@
       <button id="btn-sair-partida" class="link">Sair</button>
     </div>
 
+    <!-- Papéis dos colegas, virados de costas -->
+    <div id="colegas" class="colegas"></div>
+
     <div class="cabecalho">
-      <div class="letra-sorteada" id="letra"></div>
+      <div class="letra-sorteada" id="letra">?</div>
       <div class="info-rodada">
         <div id="relogio" class="relogio"></div>
         <div id="situacao" class="situacao"></div>
       </div>
     </div>
 
-    <!-- Respondendo -->
-    <form id="formulario" class="formulario" autocomplete="off">
-      <div id="campos" class="campos"></div>
-      <button id="btn-stop" class="btn-stop" type="submit">STOP!</button>
-    </form>
+    <!-- Meu papel -->
+    <div class="papel-area">
+      <table id="papel" class="papel"></table>
+    </div>
 
-    <!-- Revisão -->
-    <section id="revisao" class="revisao" hidden>
-      <p id="dica-contestar" class="dica">Clique em <b>✗</b> para contestar uma resposta. Ela é anulada se a maioria contestar.</p>
-      <div id="tabela" class="tabela"></div>
-      <div id="placar-rodada" class="placar-rodada"></div>
-      <button id="btn-proxima" class="grande">Próxima rodada</button>
-      <p id="revisao-espera" class="dica">Aguardando o dono da sala continuar…</p>
-    </section>
+    <button id="btn-stop" class="btn-stop" type="button">STOP!</button>
   </main>
+
+  <!-- Placa dos dedos -->
+  <div id="modal-dedos" class="modal" hidden>
+    <div class="caixa">
+      <div id="dedos-escolha" class="coluna-centro">
+        <h2>Quantos dedos?</h2>
+        <p class="dica">A soma dos dedos de todos conta o alfabeto e dá a letra da rodada.</p>
+        <div id="placa" class="placa"></div>
+        <p id="dedos-espera" class="dica"></p>
+      </div>
+      <div id="dedos-revelacao" class="coluna-centro" hidden>
+        <h2>Contando…</h2>
+        <div id="maos" class="maos"></div>
+        <div id="contagem" class="contagem"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resultado da rodada -->
+  <div id="modal-resultado" class="modal" hidden>
+    <div class="caixa caixa-larga">
+      <h2 id="resultado-titulo"></h2>
+      <div id="resultado-temas" class="resultado-temas"></div>
+      <div id="resultado-placar" class="placar-rodada"></div>
+      <button id="btn-proxima" class="grande">Próxima rodada</button>
+      <p id="resultado-espera" class="dica">Aguardando o dono da sala continuar…</p>
+    </div>
+  </div>
 
   <div id="fim" class="modal" hidden>
     <div class="caixa">
@@ -137,6 +163,7 @@
       <ol id="ranking" class="ranking"></ol>
       <div class="opcoes">
         <button id="btn-de-novo">Jogar de novo</button>
+        <button id="btn-ver-papel" class="secundario">Ver meu papel</button>
         <button id="btn-sair-fim" class="secundario">Sair</button>
       </div>
       <p id="fim-espera" class="dica">Aguardando o dono da sala…</p>
@@ -153,6 +180,7 @@
   <script src="../comum/config.js"></script>
   <script src="../comum/perfil.js"></script>
   <script src="../comum/rede.js"></script>
+  <script src="js/palavras.js"></script>
   <script src="js/regras.js"></script>
   <script src="js/main.js"></script>
 </body>

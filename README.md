@@ -29,20 +29,27 @@ Durante a partida toca uma música de fundo baixinha (botão 🔊/🔇 na mesa).
 
 ## Adedonha
 
-1. Crie uma sala (ou entre com o código) ou jogue sozinho para treinar.
-2. O dono escolhe as **categorias**, o número de **rodadas** e o **tempo** de cada rodada.
-3. A cada rodada uma **letra** é sorteada (sem K, Q, W, X, Y, Z e sem repetir na partida).
-4. Preencha uma palavra com a letra para cada categoria. Quem preencher tudo pode apertar **STOP!**, e a rodada acaba para todos (ou quando o tempo acabar).
-5. Na **revisão**, todo mundo vê as respostas e pode clicar em **✗** para contestar a dos outros. A resposta é anulada se a maioria dos outros jogadores contestar.
+A sala funciona como a do UNO: de 2 a 5 jogadores, o dono adiciona bots, e quem sai no meio da partida vira bot.
+Também dá para **treinar sozinho contra bots**.
 
-Pontos: resposta só sua **10**, repetida **5** (sem diferenciar maiúsculas e acentos), em branco, com outra letra ou anulada **0**. Quem somar mais no fim vence.
+1. O dono escolhe **10 temas**, o número de **rodadas** (linhas do papel) e o **tempo** de cada rodada.
+2. Cada jogador tem um **papel**: a primeira linha tem os temas, a última coluna é o **Total**, e cada rodada é uma linha.
+   Os papéis dos colegas aparecem virados de costas.
+3. Antes de cada linha, todos escolhem de **1 a 5 dedos** numa placa. A soma conta o alfabeto (com K, W e Y) e dá a letra: 5 = E, 11 = K, e depois do Z volta ao A.
+4. Escreva uma palavra com a letra para cada tema. O jogo confere se a palavra é mesmo do tema (verde vale, vermelho não vale).
+5. Quem preencher tudo pode apertar **STOP!**, e a linha acaba para todos (ou quando o tempo acabar).
+
+Pontos: resposta só sua **10**, igual à de um ou mais colegas **5** (sem diferenciar maiúsculas e acentos), em branco, com outra letra ou fora do tema **0**.
+Os pontos de cada linha vão para a coluna Total, e a próxima linha é liberada. Quem somar mais no fim vence.
+
+As palavras aceitas em cada tema ficam em `adedonha/js/palavras.js`. Para aceitar mais respostas, é só acrescentar palavras à lista do tema.
 
 ## Como funciona o online
 
 As salas usam o **Supabase Realtime** (canais `uno-sala-CÓDIGO` e `adedonha-sala-CÓDIGO`), sem banco de dados.
 O navegador de quem cria a sala roda a partida e transmite o estado; os convidados só enviam as jogadas.
 
-- No UNO, se um convidado sai no meio da partida, um bot assume as cartas dele. Na Adedonha, ele sai do placar.
+- Se um convidado sai no meio da partida, um bot assume o lugar dele (as cartas no UNO, o papel na Adedonha).
 - Se o dono sai, a sala é encerrada para todos.
 
 A configuração do Supabase fica em `comum/config.js`.
@@ -62,5 +69,6 @@ A configuração do Supabase fica em `comum/config.js`.
   - `audio/musica-fundo.webm`: música de fundo
 - `adedonha/`
   - `index.html`, `style.css`: telas e visual
-  - `js/regras.js`: letras, STOP, votos e pontuação
-  - `js/main.js`: telas, sala de espera, rodada, revisão e placar
+  - `js/palavras.js`: palavras aceitas em cada tema (também usadas pelos bots)
+  - `js/regras.js`: dedos e letra, STOP, conferência das respostas e pontos
+  - `js/main.js`: telas, sala de espera, papel, placa de dedos e placar
